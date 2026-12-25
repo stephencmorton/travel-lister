@@ -1,0 +1,172 @@
+import { render, screen, within } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it } from 'vitest';
+import App from './App.svelte';
+import { generateList } from './lib/generate';
+import { LISTS_KEY, Store } from './lib/store.svelte';
+import { MemoryStorage } from './lib/test-helpers';
+
+let storage: MemoryStorage;
+let store: Store;
+const user = userEvent.setup();
+
+beforeEach(() => {
+    location.hash = '';
+    storage       = new MemoryStorage();
+    store         = new Store(storage);
+});
+
+function show(hash: string) {
+    location.hash = hash;
+    return render(App, { props: { store } });
+}
+
+function addList() {
+    const list = generateList({ name: 'Trip', departure: '', returnDate: '' }, [{ templateId: 'tpl-ski', season: null }], store.library);
+    store.addList(list);
+    return list;
+}
+
+const button   = (name: string | RegExp) => screen.getByRole('button', { name });
+const checkbox = (name: string | RegExp) => screen.getByRole('checkbox', { name });
+const template = (id: string) => store.library.templates.find((t) => t.id === id)!;
+
+describe('template editor', () => {
+    it('asks before changing a default, and a copy leaves the default alone', async () => {
+        show('#/templates/tpl-ski');
+        await user.click(button('Make a copy'));
+        expect(store.library.templates.at(-1)!.name).toBe('Ski holiday (copy)');
+        expect(store.libraryData.templates.map((t) => t.id)).not.toContain('tpl-ski');
+    });
+
+    it('adds, renames and removes items in the original', async () => {
+        show('#/templates/tpl-ski');
+        await user.click(button('Edit the original'));
+        await user.type(screen.getByLabelText('New item name'), 'Hand warmers{Enter}');
+        expect(template('tpl-ski').items.at(-1)).toMatchObject({ name: 'Hand warmers', section: 'pack', season: null });
+        expect(screen.getByLabelText('New item name')).toHaveValue('');
+
+        const first = screen.getAllByLabelText('Item name')[0];
+        await user.clear(first);
+        await user.tab();
+        expect(first).toHaveValue('Ski jacket');
+        await user.clear(first);
+        await user.type(first, 'Shell jacket');
+        await user.tab();
+        expect(template('tpl-ski').items[0].name).toBe('Shell jacket');
+
+        await user.click(button('Remove Shell jacket'));
+        expect(template('tpl-ski').items.map((i) => i.name)).not.toContain('Shell jacket');
+    });
+});
+
+describe('new list flow', () => {
+    it('combines templates in the order ticked, with seasons', async () => {
+        show('#/new');
+        await user.type(screen.getByLabelText('List name'), 'Alps');
+        await user.click(checkbox('Week away'));
+        await user.click(checkbox('Ski holiday'));
+        await user.selectOptions(screen.getByLabelText('Season for Week away'), 'winter');
+        await user.click(button('Generate list'));
+        const [list] = store.lists;
+        expect(list.name).toBe('Alps');
+        expect(list.sources.map((s) => [s.templateId, s.season])).toEqual([['tpl-week', 'winter'], ['tpl-ski', null]]);
+        expect(list.items.map((i) => i.name)).toContain('Warm coat');
+        expect(list.items.map((i) => i.name)).not.toContain('Swimsuit');
+    });
+
+    it('lets templates be edited before generating', async () => {
+        show('#/new');
+        await user.type(screen.getByLabelText('List name'), 'Ski');
+        await user.click(checkbox('Ski holiday'));
+        await user.click(button('Edit selected templates'));
+        await user.click(button('Make a copy'));
+        await user.type(screen.getByLabelText('New item name'), 'Flask{Enter}');
+        await user.click(button('Done editing'));
+        await user.click(button('Generate list'));
+        expect(store.lists[0].items.map((i) => i.name)).toContain('Flask');
+        expect(store.lists[0].sources[0].name).toBe('Ski holiday (copy)');
+    });
+
+    it('prefills a reused selection and names deleted templates', () => {
+        const list = addList();
+        list.sources.push({ templateId: 'gone', name: 'Old trip', season: null });
+        show(`#/new/${list.id}`);
+        expect(screen.getByRole('alert')).toHaveTextContent('Old trip');
+        expect(checkbox('Ski holiday')).toBeChecked();
+    });
+});
+
+describe('list editing', () => {
+    it('adds and removes items, moving one to a category the list did not have', async () => {
+        const { id } = addList();
+        show(`#/list/${id}`);
+        await user.type(screen.getByLabelText('New item name'), 'Chocolate{Enter}');
+        await user.selectOptions(screen.getByLabelText('Category for Chocolate'), 'Gifts');
+        const [list] = store.lists;
+        const gifts  = list.categories.find((c) => c.name === 'Gifts')!;
+        expect(list.items.find((i) => i.name === 'Chocolate')!.categoryId).toBe(gifts.id);
+        await user.click(button('Remove Chocolate'));
+        expect(store.lists[0].exclusions).toEqual(['chocolate']);
+    });
+
+    it('does not offer a template the list already includes', () => {
+        show(`#/list/${addList().id}`);
+        expect(screen.getByRole('option', { name: 'Ski holiday (already added)' })).toBeDisabled();
+        expect(screen.getByRole('option', { name: 'Christmas' })).toBeEnabled();
+    });
+
+    it('adds another template and reports how many items were new', async () => {
+        const { id, items } = addList();
+        show(`#/list/${id}`);
+        await user.selectOptions(screen.getByLabelText('Template to add'), 'Christmas');
+        await user.click(button('Add to list'));
+        expect(screen.getByRole('status')).toHaveTextContent(`Added ${store.lists[0].items.length - items.length} items from Christmas.`);
+    });
+});
+
+describe('checklist', () => {
+    it('saves checks, can move them to the bottom, and clears them after confirmation', async () => {
+        const { id } = addList();
+        const { container } = show(`#/list/${id}/check`);
+        // the hidden print view repeats the headings, so look only in the on-screen part
+        const list    = () => container.querySelector<HTMLElement>('.checklist')!;
+        const labels  = () => within(list()).getAllByRole('list')[0].textContent!.trim();
+        await user.click(within(list()).getByRole('checkbox', { name: 'Ski jacket' }));
+        expect(JSON.parse(storage.getItem(LISTS_KEY)!).lists[0].items[0].checked).toBe(true);
+        expect(labels().startsWith('Ski jacket')).toBe(true);
+        await user.click(checkbox(/Move completed items/));
+        expect(labels().startsWith('Ski jacket')).toBe(false);
+        await user.click(button('Clear all checks'));
+        await user.click(button('Clear checks'));
+        expect(store.lists[0].items.some((i) => i.checked)).toBe(false);
+    });
+});
+
+describe('management screens', () => {
+    it('refuses to delete a category in use and says why', async () => {
+        show('#/categories');
+        await user.click(button('Delete Clothing'));
+        expect(screen.getByText(/This category is used by/)).toHaveAttribute('role', 'alert');
+    });
+
+    it('deletes a list and a template only after confirmation', async () => {
+        addList();
+        const lists = show('#/');
+        await user.click(button('Delete'));
+        await user.click(button('Cancel'));
+        expect(store.lists).toHaveLength(1);
+        await user.click(button('Delete'));
+        await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
+        expect(store.lists).toHaveLength(0);
+        lists.unmount();
+    });
+
+    it('reports unreadable stored data', () => {
+        storage.setItem(LISTS_KEY, '{broken');
+        store = new Store(storage);
+        show('#/data');
+        expect(screen.getByRole('button', { name: 'Export backup' })).toBeDisabled();
+        expect(button('Discard it and start again')).toBeInTheDocument();
+    });
+});

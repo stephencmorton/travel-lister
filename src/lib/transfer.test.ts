@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest';
+import { generateList } from './generate';
+import { resolveLibrary, saveTemplate } from './library';
+import { emptyLibrary, emptyLists } from './model';
+import { item, makeTemplate, testDefaults } from './test-helpers';
+import { exportBackup, exportList, parseBackup, parseLibrary, parseListFile, parseLists } from './transfer';
+
+const library = saveTemplate(emptyLibrary(), makeTemplate('mine', [item('Hat', 'c-clothes', 'pack', 'winter')]));
+const list    = generateList({ name: 'Trip', departure: '', returnDate: '' }, [{ templateId: 'a', season: null }], resolveLibrary(library, testDefaults));
+list.items[0].checked = true;
+list.exclusions       = ['soap'];
+const lists   = { ...emptyLists(), lists: [list] };
+
+describe('export and import', () => {
+    it('round trips a full backup, including checks, exclusions and ordering', () => {
+        expect(parseBackup(exportBackup(library, lists))).toEqual({ library, lists });
+    });
+
+    it('round trips a single list', () => {
+        expect(parseListFile(exportList(list))).toEqual(list);
+    });
+
+    it.each([
+        ['text',                                                  'not valid JSON'],
+        ['null',                                                  'damaged'],
+        ['{"app":"other"}',                                       'not exported by'],
+        [exportList(list),                                        'single list'],
+        [exportBackup(library, lists).replace('"version": 1', '"version": 9'), 'version 9'],
+        [exportBackup(library, lists).replace('"checked": true', '"checked": "yes"'), 'damaged'],
+    ])('rejects a bad backup: %#', (source, message) => {
+        expect(() => parseBackup(source)).toThrow(message);
+    });
+
+    it.each([
+        [exportBackup(library, lists),                                        'full backup'],
+        [exportList({ ...list, items: [{ ...list.items[0], categoryId: 'x' }] }), 'list.items'],
+        [exportList({ ...list, exclusions: 'soap' as unknown as string[] }),      'list.exclusions'],
+    ])('rejects a bad list file: %#', (source, message) => {
+        expect(() => parseListFile(source)).toThrow(message);
+    });
+
+    const twice = <T>(entries: T[]) => [...entries, entries[0]];
+    const mine  = library.templates[0];
+    const pets  = { id: 'c-pets', name: 'Pets' };
+
+    it.each([
+        ['templates',      { ...library, templates: twice(library.templates) },                  lists],
+        ['template items', { ...library, templates: [{ ...mine, items: twice(mine.items) }] },   lists],
+        ['categories',     { ...library, categories: [pets, pets] },                             lists],
+        ['lists',          library,                                                              { ...lists, lists: twice(lists.lists) }],
+        ['list categories', library,                                                             { ...lists, lists: [{ ...list, categories: twice(list.categories) }] }],
+        ['list items',     library,                                                              { ...lists, lists: [{ ...list, items: twice(list.items) }] }],
+    ])('rejects duplicate ids among %s', (_, badLibrary, badLists) => {
+        expect(() => parseBackup(exportBackup(badLibrary, badLists))).toThrow('damaged');
+    });
+
+    it('reports newer stored data as a version problem', () => {
+        expect(() => parseLibrary('{"version":2}')).toThrow('version 2');
+        expect(() => parseLists('{"version":2}')).toThrow('version 2');
+    });
+});

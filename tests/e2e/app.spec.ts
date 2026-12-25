@@ -1,0 +1,105 @@
+import { expect, test, type Page } from '@playwright/test';
+
+async function createList(page: Page, name: string, templates: string[]) {
+    await page.goto('./#/new');
+    await page.getByLabel('List name').fill(name);
+    for (const template of templates) {
+        await page.getByRole('checkbox', { name: template }).check();
+    }
+    await page.getByRole('button', { name: 'Generate list' }).click();
+    await expect(page.getByRole('button', { name: 'Print' })).toBeVisible();
+}
+
+/** Drags the handle of one row onto another row with the mouse. */
+async function drag(page: Page, list: string, from: number, to: number) {
+    const rows   = page.getByRole('list', { name: list }).getByRole('listitem');
+    const start  = (await rows.nth(from).getByLabel('Drag to reorder').boundingBox())!;
+    const target = (await rows.nth(to).boundingBox())!;
+    await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(start.x + start.width / 2, target.y + target.height / 2, { steps: 10 });
+    await page.mouse.up();
+}
+
+const values = (page: Page, list: string) =>
+    page.getByRole('list', { name: list }).getByLabel('Item name').evaluateAll((inputs) => inputs.map((i) => (i as HTMLInputElement).value));
+
+test('a list made from two templates keeps its checks across a reload', async ({ page }) => {
+    await createList(page, 'Alps', ['Ski holiday', 'Travel electronics']);
+    await page.getByRole('link', { name: 'Checklist', exact: true }).click();
+    await page.getByRole('checkbox', { name: 'Ski jacket' }).check();
+    await page.reload();
+    await expect(page.getByRole('checkbox', { name: 'Ski jacket' })).toBeChecked();
+    await expect(page.getByRole('checkbox', { name: 'Power bank' })).not.toBeChecked();
+});
+
+test('editing a template does not change an existing list', async ({ page }) => {
+    await createList(page, 'Alps', ['Ski holiday']);
+    const listUrl = page.url();
+    await page.goto('./#/templates/tpl-ski');
+    await page.getByRole('button', { name: 'Edit the original' }).click();
+    await page.getByRole('button', { name: 'Remove Ski jacket' }).click();
+    await page.goto(listUrl);
+    await expect(page.getByRole('button', { name: 'Remove Ski jacket' })).toBeVisible();
+});
+
+test('items can be reordered by dragging, and the order is saved', async ({ page }) => {
+    await createList(page, 'Alps', ['Ski holiday']);
+    const group  = 'To pack: Clothing';
+    const before = await values(page, group);
+    await drag(page, group, 0, 2);
+    const expected = [before[1], before[2], before[0], ...before.slice(3)];
+    expect(await values(page, group)).toEqual(expected);
+    await page.reload();
+    expect(await values(page, group)).toEqual(expected);
+});
+
+test('categories can be reordered by dragging', async ({ page }) => {
+    await page.goto('./#/categories');
+    const names = () => page.getByLabel('Category name', { exact: true }).evaluateAll((inputs) => inputs.map((i) => (i as HTMLInputElement).value));
+    await drag(page, 'Categories', 1, 0);
+    await page.reload();
+    expect((await names()).slice(0, 2)).toEqual(['Toiletries', 'Clothing']);
+});
+
+test('a list and a backup can be moved to another browser', async ({ page, browser }, testInfo) => {
+    await createList(page, 'Alps', ['Ski holiday']);
+    const save = async (button: string) => {
+        const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: button }).click()]);
+        const path       = testInfo.outputPath(download.suggestedFilename());
+        await download.saveAs(path);
+        return path;
+    };
+    const listFile = await save('Export');
+    await page.goto('./#/data');
+    const backupFile = await save('Export backup');
+
+    const other = await (await browser.newContext()).newPage();
+    await other.goto('./');
+    await other.getByLabel('Import list').setInputFiles(listFile);
+    await expect(other.getByRole('link', { name: 'Alps' })).toBeVisible();
+    await other.goto('./#/data');
+    await other.getByLabel('Restore backup').setInputFiles(backupFile);
+    await other.getByRole('button', { name: 'Replace everything' }).click();
+    await expect(other.getByRole('status')).toHaveText('Backup restored.');
+});
+
+test('printing shows only the packing layout', async ({ page }) => {
+    await createList(page, 'Alps', ['Week away', 'Ski holiday']);
+    await page.emulateMedia({ media: 'print' });
+    await expect(page.getByRole('navigation')).toBeHidden();
+    await expect(page.locator('.print-only')).toBeVisible();
+    await expect(page.locator('.print-only .box').first()).toBeVisible();
+    await expect(page.locator('.print-only li', { hasText: 'Service skis' })).toHaveText('Service skis - Wax and sharpen edges');
+    await expect(page.getByRole('button', { name: 'Print' })).toBeHidden();
+});
+
+test('works offline once loaded', async ({ page, context }) => {
+    await page.goto('./');
+    await page.evaluate(async () => {
+        await navigator.serviceWorker.ready;
+    });
+    await context.setOffline(true);
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Lists' })).toBeVisible();
+});
