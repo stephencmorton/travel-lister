@@ -1,13 +1,47 @@
 <script lang="ts">
     import ConfirmDialog from '../components/ConfirmDialog.svelte';
-    import { createTemplate, deleteTemplate, duplicateTemplate, isDefaultTemplate } from '../lib/library';
+    import { download, pickedFile } from '../files';
+    import { clashingTemplates, createTemplate, deleteTemplate, duplicateTemplate, importTemplates, isDefaultTemplate, ownTemplates, resolveAll } from '../lib/library';
     import type { Template } from '../lib/model';
     import type { Store } from '../lib/store.svelte';
+    import { parseTemplatesFile, templatesToYaml, type TemplatesFile } from '../lib/yaml';
 
     let { store }: { store: Store } = $props();
 
     let name     = $state('');
     let deleting = $state<Template | null>(null);
+    let clashing = $state<{ file: TemplatesFile; names: string[] } | null>(null);
+    let message  = $state('');
+    let error    = $state('');
+
+    function exportOwn() {
+        download('my-templates', templatesToYaml(resolveAll(store.libraryData).categories, ownTemplates(store.libraryData)), 'yaml');
+    }
+
+    function apply(file: TemplatesFile, onClash: 'replace' | 'keep') {
+        store.updateLibrary((data) => importTemplates(data, file, onClash));
+        clashing = null;
+        message  = 'Templates imported.';
+    }
+
+    async function importFile(event: Event) {
+        const content = await pickedFile(event);
+        if (content === null) {
+            return;
+        }
+        message = error = '';
+        try {
+            const file  = parseTemplatesFile(content);
+            const names = clashingTemplates(store.libraryData, file);
+            if (names.length > 0) {
+                clashing = { file, names };
+            } else {
+                apply(file, 'keep');
+            }
+        } catch (cause) {
+            error = (cause as Error).message;
+        }
+    }
 
     function create(event: SubmitEvent) {
         event.preventDefault();
@@ -31,6 +65,23 @@
     <input class="grow" aria-label="New template name" placeholder="New template name" bind:value={name} required>
     <button type="submit" class="primary">Create template</button>
 </form>
+<div class="actions">
+    <button type="button" onclick={exportOwn}>Export my templates</button>
+    <label class="button">Import templates<input type="file" accept=".yaml,.yml" class="visually-hidden" onchange={importFile}></label>
+    <label class="choice">
+        <input
+            type="checkbox"
+            checked={store.libraryData.settings.hideDefaultTemplates ?? false}
+            onchange={(e) => {
+                const hideDefaultTemplates = e.currentTarget.checked;
+                store.updateLibrary((data) => ({ ...data, settings: { ...data.settings, hideDefaultTemplates } }));
+            }}
+        >
+        Hide default templates I have not changed
+    </label>
+</div>
+{#if message}<p role="status">{message}</p>{/if}
+{#if error}<p class="error" role="alert">{error}</p>{/if}
 <ul class="cards">
     {#each store.library.templates as template (template.id)}
         <li>
@@ -49,5 +100,12 @@
         message={`Permanently delete the template "${deleting.name}"? Lists already made from it are not affected.`}
         actions={[{ label: 'Delete', danger: true, run: () => { const { id } = deleting!; store.updateLibrary((data) => deleteTemplate(data, id)); deleting = null; } }]}
         oncancel={() => (deleting = null)}
+    />
+{/if}
+{#if clashing}
+    <ConfirmDialog
+        message={`These templates already exist with different items: ${clashing.names.join(', ')}. Replace them, or keep both?`}
+        actions={[{ label: 'Keep both', run: () => apply(clashing!.file, 'keep') }, { label: 'Replace', danger: true, run: () => apply(clashing!.file, 'replace') }]}
+        oncancel={() => (clashing = null)}
     />
 {/if}

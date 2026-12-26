@@ -3,7 +3,7 @@ import { generateList } from './generate';
 import { resolveLibrary, saveTemplate } from './library';
 import { emptyLibrary, emptyLists } from './model';
 import { item, makeTemplate, testDefaults } from './test-helpers';
-import { exportBackup, exportList, parseBackup, parseLibrary, parseListFile, parseLists } from './transfer';
+import { exportBackup, parseBackup, parseLibrary, parseLists } from './transfer';
 
 const library = saveTemplate(emptyLibrary(), makeTemplate('mine', [item('Hat', 'c-clothes', 'pack', 'winter')]));
 const list    = generateList({ name: 'Trip', departure: '', returnDate: '' }, [{ templateId: 'a', season: null }], resolveLibrary(library, testDefaults));
@@ -16,15 +16,15 @@ describe('export and import', () => {
         expect(parseBackup(exportBackup(library, lists))).toEqual({ library, lists });
     });
 
-    it('round trips a single list', () => {
-        expect(parseListFile(exportList(list))).toEqual(list);
+    it('loads data saved before default templates could be hidden', () => {
+        const { hideDefaultTemplates, ...settings } = library.settings;
+        expect(parseLibrary(JSON.stringify({ ...library, settings })).settings).toEqual(settings);
     });
 
     it.each([
         ['text',                                                  'not valid JSON'],
         ['null',                                                  'damaged'],
-        ['{"app":"other"}',                                       'not exported by'],
-        [exportList(list),                                        'single list'],
+        ['{"app":"other"}',                                       'not a Travel Lister backup'],
         [exportBackup(library, lists).replace('"version": 1', '"version": 9'), 'version 9'],
         [exportBackup(library, lists).replace('"checked": true', '"checked": "yes"'), 'damaged'],
     ])('rejects a bad backup: %#', (source, message) => {
@@ -32,11 +32,10 @@ describe('export and import', () => {
     });
 
     it.each([
-        [exportBackup(library, lists),                                        'full backup'],
-        [exportList({ ...list, items: [{ ...list.items[0], categoryId: 'x' }] }), 'list.items'],
-        [exportList({ ...list, exclusions: 'soap' as unknown as string[] }),      'list.exclusions'],
-    ])('rejects a bad list file: %#', (source, message) => {
-        expect(() => parseListFile(source)).toThrow(message);
+        ['an item in an unknown category', { ...list, items: [{ ...list.items[0], categoryId: 'x' }] }, 'items'],
+        ['exclusions that are not a list', { ...list, exclusions: 'soap' as unknown as string[] },      'exclusions'],
+    ])('rejects a backup with %s', (_, bad, message) => {
+        expect(() => parseBackup(exportBackup(library, { ...lists, lists: [bad] }))).toThrow(message);
     });
 
     const twice = <T>(entries: T[]) => [...entries, entries[0]];

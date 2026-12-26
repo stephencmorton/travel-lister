@@ -65,7 +65,8 @@ export interface PackingList extends ListDetails {
 }
 
 export interface Settings {
-    completedToBottom: boolean;
+    completedToBottom:     boolean;
+    hideDefaultTemplates?: boolean;
 }
 
 /** The user's long-lived data: their own templates and categories plus changes to the shipped defaults. */
@@ -92,7 +93,7 @@ export function emptyLibrary(): LibraryData {
         categories:        [],
         removedCategories: [],
         categoryOrder:     [],
-        settings:          { completedToBottom: false },
+        settings:          { completedToBottom: false, hideDefaultTemplates: false },
     };
 }
 

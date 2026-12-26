@@ -1,7 +1,7 @@
-export function download(name: string, content: string) {
+export function download(name: string, content: string, extension: 'json' | 'yaml' = 'json') {
     const link    = document.createElement('a');
-    link.href     = URL.createObjectURL(new Blob([content], { type: 'application/json' }));
-    link.download = `${name.replace(/[^\w -]+/g, '').trim() || 'travel-lister'}.json`;
+    link.href     = URL.createObjectURL(new Blob([content], { type: `application/${extension}` }));
+    link.download = `${name.replace(/[^\w -]+/g, '').trim() || 'travel-lister'}.${extension}`;
     link.click();
     URL.revokeObjectURL(link.href);
 }

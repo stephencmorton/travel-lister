@@ -5,5 +5,8 @@
     let { store, id }: { store: Store; id: string } = $props();
 </script>
 
-<p><a href="#/templates">Back to templates</a></p>
-<TemplateEditor {store} templateId={id} oncopy={(copy) => (location.hash = `#/templates/${copy}`)} />
+<TemplateEditor {store} templateId={id} oncopy={(copy) => (location.hash = `#/templates/${copy}`)}>
+    {#snippet actions()}
+        <a class="button" href="#/templates">Back to templates</a>
+    {/snippet}
+</TemplateEditor>

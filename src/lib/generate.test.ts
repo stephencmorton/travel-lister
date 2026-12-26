@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { addItem, addTemplate, clearChecks, generateList, groupList, removeItem, reorderItems, reorderListCategories, reuseSelection, updateItem } from './generate';
+import {
+    addItem, addTemplate, clearChecks, generateList, groupList, removeItem, reorderItems, reorderListCategories, reorderTemplateCategories, reuseSelection,
+    updateItem, usedCategories,
+} from './generate';
 import { deleteTemplate, renameCategory, resolveLibrary, saveTemplate } from './library';
 import { emptyLibrary, type PackingList, type Selection } from './model';
 import { item, makeTemplate, testDefaults } from './test-helpers';
@@ -138,6 +141,15 @@ describe('ordering and display', () => {
         expect(shown(true)).toEqual(['Shorts', 'Socks']);
         expect(names(list)[0]).toBe('Socks');
         expect(clearChecks(list).items.some((i) => i.checked)).toBe(false);
+    });
+});
+
+describe('template categories', () => {
+    const items = [item('Soap', 'c-wash'), item('Socks'), item('Sponge', 'c-wash')];
+
+    it('show in the order first used, and reordering them keeps the order within each', () => {
+        expect(usedCategories(items, library.categories).map((c) => c.id)).toEqual(['c-wash', 'c-clothes']);
+        expect(reorderTemplateCategories(items, ['c-clothes', 'c-wash']).map((i) => i.name)).toEqual(['Socks', 'Soap', 'Sponge']);
     });
 });
 

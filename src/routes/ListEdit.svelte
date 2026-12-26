@@ -1,63 +1,60 @@
 <script lang="ts">
+    import ItemBoard from '../components/ItemBoard.svelte';
+    import ModeBar from '../components/ModeBar.svelte';
     import PrintView from '../components/PrintView.svelte';
-    import SortableList from '../components/SortableList.svelte';
     import TemplateEditor from '../components/TemplateEditor.svelte';
     import { download } from '../files';
-    import { addItem, addTemplate, ensureListCategory, groupList, removeItem, reorderItems, reorderListCategories, updateItem } from '../lib/generate';
-    import { normalizeName, SECTIONS, type ListItem, type PackingList, type Season, type Section } from '../lib/model';
+    import { addItem, addTemplate, ensureListCategory, groupList, removeItem, reorderItems, reorderListCategories, updateItem, type NewItem } from '../lib/generate';
+    import { normalizeName, type ListItem, type PackingList, type Season } from '../lib/model';
     import type { Store } from '../lib/store.svelte';
-    import { exportList } from '../lib/transfer';
+    import { listToYaml } from '../lib/yaml';
 
     let { store, id }: { store: Store; id: string } = $props();
 
-    // prefix marking a select value that names a shared category the list does not have yet
+    // prefix marking a category choice that names a shared category the list does not have yet
     const SHARED = 'shared:';
 
-    const list    = $derived(store.lists.find((l) => l.id === id));
-    const used    = $derived(list ? list.categories.filter((c) => list.items.some((item) => item.categoryId === c.id)) : []);
+    const list     = $derived(store.lists.find((l) => l.id === id));
+    const used     = $derived(list ? list.categories.filter((c) => list.items.some((item) => item.categoryId === c.id)) : []);
     const unlisted = $derived(store.library.categories.filter((c) => !list?.categories.some((own) => own.sourceId === c.id || normalizeName(own.name) === normalizeName(c.name))));
+    const choices  = $derived([...(list?.categories ?? []), ...unlisted.map((c) => ({ id: SHARED + c.id, name: c.name }))]);
 
-    let newName     = $state('');
-    let newNotes    = $state('');
-    let newCategory = $state('');
-    let newSection  = $state<Section>('pack');
-    let templateId  = $state('');
-    let season      = $state<Season | ''>('');
-    let editing     = $state(false);
-    let added       = $state('');
+    let templateId = $state('');
+    let season     = $state<Season | ''>('');
+    let editing    = $state(false);
+    let added      = $state('');
 
     const template = $derived(store.library.templates.find((t) => t.id === templateId));
-    const chosen   = $derived(newCategory || list?.categories[0]?.id || (unlisted[0] ? SHARED + unlisted[0].id : ''));
 
     function update(change: (current: PackingList) => PackingList) {
         store.updateList(id, change);
     }
 
-    /** Turns a category select value into a category of this list. */
+    /** Turns a category choice into a category of this list. */
     function inList(current: PackingList, value: string) {
         const shared = value.startsWith(SHARED) && store.library.categories.find((c) => SHARED + c.id === value);
         return shared ? ensureListCategory(current, shared) : { list: current, id: value };
     }
 
-    function setCategory(itemId: string, value: string) {
+    function change(itemId: string, changes: Partial<ListItem>) {
         update((current) => {
-            const target = inList(current, value);
-            return updateItem(target.list, itemId, { categoryId: target.id });
+            if (changes.categoryId === undefined) {
+                return updateItem(current, itemId, changes);
+            }
+            const target = inList(current, changes.categoryId);
+            return updateItem(target.list, itemId, { ...changes, categoryId: target.id });
         });
     }
 
-    function add(event: SubmitEvent) {
-        event.preventDefault();
-        if (!newName.trim() || !chosen) {
-            return;
-        }
+    /** Adds an item, returning the id its category has in this list. */
+    function add({ name, notes, categoryId, section }: NewItem): string {
+        let used = categoryId;
         update((current) => {
-            const target = inList(current, chosen);
-            newCategory  = target.id;
-            return addItem(target.list, { name: newName, categoryId: target.id, section: newSection, notes: newNotes });
+            const target = inList(current, categoryId);
+            used         = target.id;
+            return addItem(target.list, { name, notes, section, categoryId: target.id });
         });
-        newName  = '';
-        newNotes = '';
+        return used;
     }
 
     function importTemplate() {
@@ -70,29 +67,24 @@
     }
 </script>
 
-{#snippet categoryOptions()}
-    {#each list!.categories as category (category.id)}
-        <option value={category.id}>{category.name}</option>
-    {/each}
-    {#each unlisted as category (category.id)}
-        <option value={SHARED + category.id}>{category.name}</option>
-    {/each}
-{/snippet}
-
 {#if !list}
     <p>This list no longer exists. <a href="#/">Back to lists</a></p>
 {:else if editing && template}
-    <h1>Edit template before adding</h1>
-    <p>Changes here are saved to the template itself.</p>
-    <div class="actions">
-        <button type="button" onclick={() => (editing = false)}>Back without adding</button>
-        <button type="button" class="primary" onclick={importTemplate}>Add to list</button>
-    </div>
     {#key templateId}
-        <TemplateEditor {store} {templateId} oncopy={(copy) => (templateId = copy)} />
+        <TemplateEditor {store} {templateId} oncopy={(copy) => (templateId = copy)}>
+            {#snippet actions()}
+                <button type="button" onclick={() => (editing = false)}>Back without adding</button>
+                <button type="button" class="primary" onclick={importTemplate}>Add to list</button>
+            {/snippet}
+        </TemplateEditor>
     {/key}
 {:else}
     <div class="screen">
+        <ModeBar mode="list" title="Editing list: {list.name}" hint="Changes affect only this list." listId={list.id}>
+            {#snippet actions()}
+                <button type="button" class="primary" onclick={() => window.print()}>Print</button>
+            {/snippet}
+        </ModeBar>
         <div class="fields">
             <label class="field grow">
                 List name
@@ -112,10 +104,8 @@
         </div>
         <p><small>From: {list.sources.map((s) => (s.season ? `${s.name} (${s.season})` : s.name)).join(', ') || 'no templates'}</small></p>
         <div class="actions">
-            <button type="button" class="primary" onclick={() => window.print()}>Print</button>
-            <a class="button" href="#/list/{list.id}/check">Checklist</a>
             <a class="button" href="#/new/{list.id}">Reuse templates</a>
-            <button type="button" onclick={() => download(list.name, exportList(list))}>Export</button>
+            <button type="button" onclick={() => download(list.name, listToYaml(list), 'yaml')}>Export</button>
         </div>
 
         <details class="panel">
@@ -141,72 +131,16 @@
         </details>
         {#if added}<p role="status">{added}</p>{/if}
 
-        {#if used.length > 1}
-            <details class="panel">
-                <summary>Reorder categories</summary>
-                <SortableList items={used} label="Category order" onreorder={(ids) => update((l) => reorderListCategories(l, ids))}>
-                    {#snippet row(category: { id: string; name: string })}
-                        <span class="grow">{category.name}</span>
-                    {/snippet}
-                </SortableList>
-            </details>
-        {/if}
-
-        {#each groupList(list) as section (section.id)}
-            <h2>{section.title}</h2>
-            {#each section.groups as group (group.category.id)}
-                <h3>{group.category.name}</h3>
-                <SortableList items={group.items} label="{section.title}: {group.category.name}" onreorder={(ids) => update((l) => reorderItems(l, ids))}>
-                    {#snippet row(item: ListItem)}
-                        <input
-                            class="grow"
-                            aria-label="Item name"
-                            value={item.name}
-                            onchange={(e) => {
-                                const name            = e.currentTarget.value.trim() || item.name;
-                                e.currentTarget.value = name;
-                                update((l) => updateItem(l, item.id, { name }));
-                            }}
-                        >
-                        <input
-                            class="grow"
-                            aria-label="Notes for {item.name}"
-                            placeholder="Notes"
-                            value={item.notes}
-                            onchange={(e) => { const notes = e.currentTarget.value; update((l) => updateItem(l, item.id, { notes })); }}
-                        >
-                        <select aria-label="Category for {item.name}" value={item.categoryId} onchange={(e) => setCategory(item.id, e.currentTarget.value)}>
-                            {@render categoryOptions()}
-                        </select>
-                        <select
-                            aria-label="Section for {item.name}"
-                            value={item.section}
-                            onchange={(e) => { const value = e.currentTarget.value as Section; update((l) => updateItem(l, item.id, { section: value })); }}
-                        >
-                            {#each SECTIONS as option (option.id)}
-                                <option value={option.id}>{option.title}</option>
-                            {/each}
-                        </select>
-                        <button type="button" aria-label="Remove {item.name}" onclick={() => update((l) => removeItem(l, item.id))}>&times;</button>
-                    {/snippet}
-                </SortableList>
-            {/each}
-        {/each}
-
-        <h2>Add an item</h2>
-        <form class="add-row" onsubmit={add}>
-            <input class="grow" aria-label="New item name" placeholder="New item (Enter to add)" bind:value={newName}>
-            <input class="grow" aria-label="New item notes" placeholder="Notes" bind:value={newNotes}>
-            <select aria-label="New item category" value={chosen} onchange={(e) => (newCategory = e.currentTarget.value)}>
-                {@render categoryOptions()}
-            </select>
-            <select aria-label="New item section" bind:value={newSection}>
-                {#each SECTIONS as option (option.id)}
-                    <option value={option.id}>{option.title}</option>
-                {/each}
-            </select>
-            <button type="submit" class="primary">Add</button>
-        </form>
+        <ItemBoard
+            sections={groupList(list)}
+            categories={choices}
+            {used}
+            onchange={change}
+            onremove={(itemId) => update((l) => removeItem(l, itemId))}
+            onadd={add}
+            onreorder={(ids) => update((l) => reorderItems(l, ids))}
+            onreordercategories={(ids) => update((l) => reorderListCategories(l, ids))}
+        />
     </div>
     <PrintView {list} />
 {/if}

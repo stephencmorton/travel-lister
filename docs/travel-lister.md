@@ -114,6 +114,13 @@ Each occurrence of an item in a template is independent. Editing an item in one 
 
 An item belongs to exactly one category.
 
+### 2.6 Default templates
+
+The application ships with default templates. The user's own templates and changes to the defaults are stored separately from them.
+
+The user can hide the default templates they have not changed. Changed defaults and the user's own templates remain.
+Hidden templates still count as referencing their categories.
+
 ## 3. Generating a list
 
 ### 3.1 Workflow
@@ -258,6 +265,13 @@ The new list is independently generated and starts with all items unchecked.
 
 If a source template has been deleted, it is unavailable for reuse and the user must be informed.
 
+### 4.5 Editing screens
+
+The application always makes clear which activity the user is in, and what a change will affect:
+creating a list, editing a template, editing a generated list, or using it as a checklist.
+
+Template and generated-list editing show the items as a readable list, by section and category. Selecting an item opens its properties for editing in place.
+
 ## 5. Checklist functionality
 
 Generated lists can be used as interactive checklists.
@@ -345,7 +359,14 @@ Requirements:
 Users must be able to:
 - Export all application data to a JSON file.
 - Restore data from a previously exported JSON file.
+- Export their own templates (new ones and changed defaults) with the categories to a YAML file, and import such a file.
+- Export a single generated list to a YAML file, and import it without replacing other data.
 - Transfer their data between devices using export/import.
+
+YAML files are meant to be readable and editable by hand: they refer to things by name, contain no internal identifiers and leave out empty values.
+
+Importing templates skips identical ones and, for a differing template of the same name, asks whether to replace it or keep both. Importing a list with an existing name asks the same.
+A file that cannot be read completely is rejected, saying where the problem is, and changes nothing.
 
 The backup must include:
 - Templates.

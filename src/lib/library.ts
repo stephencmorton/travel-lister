@@ -1,5 +1,6 @@
 import { DEFAULTS, type Defaults } from './defaults';
 import { newId, normalizeName, reorderSubset, type Category, type LibraryData, type Template } from './model';
+import { templateSignature, type TemplatesFile } from './yaml';
 
 /** The templates and categories the app works with: defaults combined with the user's changes. */
 export interface Library {
@@ -11,7 +12,9 @@ export function resolveLibrary(data: LibraryData, defaults: Defaults = DEFAULTS)
     const changedTemplates = new Map(data.templates.map((t) => [t.id, t]));
     const defaultTemplates = new Set(defaults.templates.map((t) => t.id));
     const templates        = [
-        ...defaults.templates.filter((t) => !data.removedTemplates.includes(t.id)).map((t) => changedTemplates.get(t.id) ?? t),
+        ...defaults.templates
+            .filter((t) => !data.removedTemplates.includes(t.id) && (changedTemplates.has(t.id) || !data.settings.hideDefaultTemplates))
+            .map((t) => changedTemplates.get(t.id) ?? t),
         ...data.templates.filter((t) => !defaultTemplates.has(t.id)),
     ];
 
@@ -54,6 +57,11 @@ export function resolveLibrary(data: LibraryData, defaults: Defaults = DEFAULTS)
     };
 }
 
+/** The library including any default templates that are currently hidden. */
+export function resolveAll(data: LibraryData, defaults: Defaults = DEFAULTS): Library {
+    return resolveLibrary({ ...data, settings: { ...data.settings, hideDefaultTemplates: false } }, defaults);
+}
+
 export function isDefaultTemplate(id: string, defaults: Defaults = DEFAULTS): boolean {
     return defaults.templates.some((t) => t.id === id);
 }
@@ -70,7 +78,7 @@ export function createTemplate(data: LibraryData, name: string): { data: Library
 }
 
 export function duplicateTemplate(data: LibraryData, id: string, defaults: Defaults = DEFAULTS): { data: LibraryData; id: string } {
-    const source = resolveLibrary(data, defaults).templates.find((t) => t.id === id);
+    const source = resolveAll(data, defaults).templates.find((t) => t.id === id);
     if (!source) {
         throw new Error('That template no longer exists.');
     }
@@ -117,9 +125,10 @@ export function templatesUsingCategory(library: Library, id: string): Template[]
 }
 
 export function deleteCategory(data: LibraryData, id: string, defaults: Defaults = DEFAULTS): LibraryData {
-    const users = templatesUsingCategory(resolveLibrary(data, defaults), id);
+    const users = templatesUsingCategory(resolveAll(data, defaults), id);
     if (users.length > 0) {
-        throw new Error(`This category is used by: ${users.map((t) => t.name).join(', ')}.`);
+        const note = data.settings.hideDefaultTemplates ? ' Hidden default templates count too.' : '';
+        throw new Error(`This category is used by: ${users.map((t) => t.name).join(', ')}.${note}`);
     }
     return {
         ...data,
@@ -131,4 +140,59 @@ export function deleteCategory(data: LibraryData, id: string, defaults: Defaults
 
 export function reorderCategories(data: LibraryData, orderedIds: string[], defaults: Defaults = DEFAULTS): LibraryData {
     return { ...data, categoryOrder: reorderSubset(resolveLibrary(data, defaults).categories, orderedIds).map((c) => c.id) };
+}
+
+/** The templates the user created or changed, which are what a templates file carries. */
+export function ownTemplates(data: LibraryData, defaults: Defaults = DEFAULTS): Template[] {
+    return resolveAll(data, defaults).templates.filter((t) => data.templates.some((own) => own.id === t.id));
+}
+
+/** Pairs each template in a file with the existing template of the same name, if there is one. */
+function matchTemplates(library: Library, file: TemplatesFile) {
+    const unmatched = [...library.templates];
+    return file.templates.map((incoming) => {
+        const index     = unmatched.findIndex((t) => normalizeName(t.name) === normalizeName(incoming.name));
+        const existing  = index < 0 ? undefined : unmatched.splice(index, 1)[0];
+        const identical = existing !== undefined && templateSignature(existing, library.categories) === templateSignature(incoming);
+        return { incoming, existing, identical };
+    });
+}
+
+/** Names of templates in the file that differ from an existing template of the same name. */
+export function clashingTemplates(data: LibraryData, file: TemplatesFile, defaults: Defaults = DEFAULTS): string[] {
+    return matchTemplates(resolveAll(data, defaults), file).filter((m) => m.existing && !m.identical).map((m) => m.existing!.name);
+}
+
+export function importTemplates(data: LibraryData, file: TemplatesFile, onClash: 'replace' | 'keep', defaults: Defaults = DEFAULTS): LibraryData {
+    const library = resolveAll(data, defaults);
+    const ids     = new Map(library.categories.map((c) => [normalizeName(c.name), c.id]));
+    let   result  = data;
+
+    const categoryId = (name: string): string => {
+        const key = normalizeName(name);
+        if (!ids.has(key)) {
+            const deleted = defaults.categories.find((c) => result.removedCategories.includes(c.id) && normalizeName(c.name) === key);
+            const id      = deleted?.id ?? newId();
+            result        = deleted
+                ? { ...result, removedCategories: result.removedCategories.filter((other) => other !== id) }
+                : { ...result, categories: [...result.categories, { id, name }] };
+            ids.set(key, id);
+        }
+        return ids.get(key)!;
+    };
+
+    const ordered = [...new Set(file.categories.map(categoryId))];
+    for (const { incoming, existing, identical } of matchTemplates(library, file)) {
+        if (identical) {
+            continue;
+        }
+        const replace = existing !== undefined && onClash === 'replace';
+        result        = saveTemplate(result, {
+            id:    replace ? existing.id : newId(),
+            name:  existing && !replace ? `${incoming.name} (imported)` : incoming.name,
+            items: incoming.items.map(({ category, ...item }) => ({ ...item, id: newId(), categoryId: categoryId(category) })),
+        });
+    }
+    // the file's category order applies to the categories it names
+    return reorderCategories(result, ordered, defaults);
 }

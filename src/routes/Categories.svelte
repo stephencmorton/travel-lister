@@ -1,6 +1,6 @@
 <script lang="ts">
     import SortableList from '../components/SortableList.svelte';
-    import { createCategory, deleteCategory, renameCategory, reorderCategories, templatesUsingCategory } from '../lib/library';
+    import { createCategory, deleteCategory, renameCategory, reorderCategories, resolveAll, templatesUsingCategory } from '../lib/library';
     import type { Category, LibraryData } from '../lib/model';
     import type { Store } from '../lib/store.svelte';
 
@@ -8,6 +8,9 @@
 
     let name  = $state('');
     let error = $state('');
+
+    // counts include hidden default templates, as deletion does
+    const all = $derived(resolveAll(store.libraryData));
 
     /** Applies a change, showing why if it is refused. */
     function attempt(change: (data: LibraryData) => LibraryData): boolean {
@@ -41,7 +44,7 @@
             value={category.name}
             onchange={(e) => { if (!attempt((data) => renameCategory(data, category.id, e.currentTarget.value))) e.currentTarget.value = category.name; }}
         >
-        <small>{templatesUsingCategory(store.library, category.id).length} templates</small>
+        <small>{templatesUsingCategory(all, category.id).length} templates</small>
         <button type="button" class="danger" aria-label="Delete {category.name}" onclick={() => attempt((data) => deleteCategory(data, category.id))}>Delete</button>
     {/snippet}
 </SortableList>

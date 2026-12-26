@@ -1,5 +1,6 @@
 <script lang="ts">
     import { untrack } from 'svelte';
+    import ModeBar from '../components/ModeBar.svelte';
     import TemplateEditor from '../components/TemplateEditor.svelte';
     import { generateList, reuseSelection } from '../lib/generate';
     import type { Season, Selection } from '../lib/model';
@@ -41,21 +42,20 @@
 </script>
 
 {#if editing && chosen.length > 0}
-    <h1>Edit templates</h1>
-    <p>Changes here are saved to the templates themselves, not just to this list.</p>
-    <div class="actions">
-        {#each chosen as entry (entry.templateId)}
-            <button type="button" aria-pressed={entry.templateId === editing} onclick={() => (editing = entry.templateId)}>{entry.template.name}</button>
-        {/each}
-        <button type="button" class="primary" onclick={() => (editing = null)}>Done editing</button>
-    </div>
     {#key editing}
-        <TemplateEditor {store} templateId={editing} oncopy={(id) => { replace(editing!, { templateId: id }); editing = id; }} />
+        <TemplateEditor {store} templateId={editing} oncopy={(id) => { replace(editing!, { templateId: id }); editing = id; }}>
+            {#snippet actions()}
+                {#each chosen as entry (entry.templateId)}
+                    <button type="button" aria-pressed={entry.templateId === editing} onclick={() => (editing = entry.templateId)}>{entry.template.name}</button>
+                {/each}
+                <button type="button" class="primary" onclick={() => (editing = null)}>Done editing</button>
+            {/snippet}
+        </TemplateEditor>
     {/key}
 {:else}
-    <h1>New list</h1>
+    <ModeBar mode="create" title="New list" hint="Choose templates to combine." />
     {#if reused.missing.length > 0}
-        <p class="error" role="alert">These templates have been deleted and cannot be reused: {reused.missing.join(', ')}.</p>
+        <p class="error" role="alert">These templates have been deleted or hidden and cannot be reused: {reused.missing.join(', ')}.</p>
     {/if}
     <form onsubmit={generate}>
         <div class="fields">

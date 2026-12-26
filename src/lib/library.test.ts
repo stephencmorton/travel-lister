@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULTS } from './defaults';
 import {
-    createCategory, createTemplate, deleteCategory, deleteTemplate, duplicateTemplate, isDefaultTemplate,
-    renameCategory, reorderCategories, resolveLibrary, saveTemplate,
+    clashingTemplates, createCategory, createTemplate, deleteCategory, deleteTemplate, duplicateTemplate, importTemplates, isDefaultTemplate,
+    ownTemplates, renameCategory, reorderCategories, resolveLibrary, saveTemplate,
 } from './library';
 import { emptyLibrary, newId, normalizeName } from './model';
 import { item, makeTemplate, testDefaults } from './test-helpers';
+import { parseTemplatesFile, templatesToYaml } from './yaml';
 
 const resolve  = (data = emptyLibrary(), defaults = testDefaults) => resolveLibrary(data, defaults);
 const catNames = (data = emptyLibrary(), defaults = testDefaults) => resolve(data, defaults).categories.map((c) => c.name);
@@ -65,6 +66,11 @@ describe('categories', () => {
         expect(() => deleteCategory(emptyLibrary(), 'c-clothes', testDefaults)).toThrow('Template a, Template b');
     });
 
+    it('cannot be deleted while only a hidden default template references them', () => {
+        const hidden = { ...emptyLibrary(), settings: { completedToBottom: false, hideDefaultTemplates: true } };
+        expect(() => deleteCategory(hidden, 'c-home', testDefaults)).toThrow('Template a');
+    });
+
     it('can be deleted once unreferenced, and stay deleted', () => {
         let data = createCategory(emptyLibrary(), 'Pets', testDefaults);
         data     = deleteCategory(data, data.categories[0].id, testDefaults);
@@ -98,7 +104,76 @@ describe('categories', () => {
     });
 });
 
+describe('hiding default templates', () => {
+    const hidden = { ...emptyLibrary(), settings: { completedToBottom: false, hideDefaultTemplates: true } };
+
+    it('keeps only those the user changed, and can still duplicate a hidden one', () => {
+        const data = saveTemplate(hidden, makeTemplate('b', [item('Mine')]));
+        expect(resolve(data).templates.map((t) => t.id)).toEqual(['b']);
+        expect(() => duplicateTemplate(data, 'a', testDefaults)).not.toThrow();
+    });
+});
+
+describe('templates files', () => {
+    const exported = (data = emptyLibrary()) => parseTemplatesFile(templatesToYaml(resolve(data).categories, ownTemplates(data, testDefaults)));
+    const named    = (data: ReturnType<typeof emptyLibrary>, name: string) => resolve(data).templates.filter((t) => t.name === name);
+
+    // a user with their own template, category and category order
+    let mine = createCategory(emptyLibrary(), 'Pets', testDefaults);
+    mine     = saveTemplate(mine, { id: 'own', name: 'Dog trip', items: [item('Lead', mine.categories[0].id), item('Bowl', 'c-wash', 'prepare', 'summer', 'small')] });
+    mine     = reorderCategories(mine, [mine.categories[0].id, 'c-clothes', 'c-wash', 'c-home'], testDefaults);
+
+    it('carry only the templates the user created or changed', () => {
+        const data = saveTemplate(mine, makeTemplate('a', [item('Changed')]));
+        expect(exported(data).templates.map((t) => t.name).sort()).toEqual(['Dog trip', 'Template a']);
+    });
+
+    it('move templates, categories and category order to another device', () => {
+        const data = importTemplates(emptyLibrary(), exported(mine), 'keep', testDefaults);
+        expect(catNames(data)).toEqual(['Pets', 'Clothes', 'Washing', 'Home']);
+        expect(named(data, 'Dog trip')[0].items.map((i) => [i.name, i.section, i.season, i.notes])).toEqual([['Lead', 'pack', null, ''], ['Bowl', 'prepare', 'summer', 'small']]);
+    });
+
+    it('move categories and their order when there are no templates to carry', () => {
+        let source = createCategory(emptyLibrary(), 'Pets', testDefaults);
+        source     = reorderCategories(source, [source.categories[0].id, 'c-clothes', 'c-wash', 'c-home'], testDefaults);
+        const file = exported(source);
+        expect(file.templates).toEqual([]);
+        expect(catNames(importTemplates(emptyLibrary(), file, 'keep', testDefaults))).toEqual(['Pets', 'Clothes', 'Washing', 'Home']);
+    });
+
+    it('skip templates that are already identical', () => {
+        const data = importTemplates(emptyLibrary(), exported(mine), 'keep', testDefaults);
+        expect(clashingTemplates(data, exported(mine), testDefaults)).toEqual([]);
+        expect(importTemplates(data, exported(mine), 'keep', testDefaults).templates).toEqual(data.templates);
+    });
+
+    it.each([['replace', 1], ['keep', 2]] as const)('can %s a differing template of the same name', (choice, total) => {
+        const file  = exported(saveTemplate(emptyLibrary(), makeTemplate('a', [item('Changed')])));
+        const clash = { ...emptyLibrary(), settings: { completedToBottom: false, hideDefaultTemplates: true } };
+        expect(clashingTemplates(clash, file, testDefaults)).toEqual(['Template a']);
+        const data = importTemplates(clash, file, choice, testDefaults);
+        const all  = resolve({ ...data, settings: { completedToBottom: false } }).templates.filter((t) => t.name.startsWith('Template a'));
+        expect(all).toHaveLength(total);
+        expect(all.at(-1)!.items.map((i) => i.name)).toEqual(['Changed']);
+    });
+
+    it('restore a deleted default category instead of making a new one', () => {
+        let data = deleteTemplate(deleteTemplate(emptyLibrary(), 'a', testDefaults), 'b', testDefaults);
+        data     = deleteCategory(data, 'c-wash', testDefaults);
+        data     = importTemplates(data, exported(mine), 'keep', testDefaults);
+        expect(data.removedCategories).toEqual([]);
+        expect(named(data, 'Dog trip')[0].items[1].categoryId).toBe('c-wash');
+    });
+});
+
 describe('shipped defaults', () => {
+    // stored user data refers to these ids, so they must never change
+    it('keep their ids', () => {
+        expect(DEFAULTS.categories.map((c) => c.id)).toEqual(['clothing', 'toiletries', 'electronics', 'documents', 'entertainment', 'gifts', 'home'].map((n) => `cat-${n}`));
+        expect(DEFAULTS.templates.map((t) => t.id)).toEqual(['weekend', 'week', 'ski', 'kids', 'christmas', 'electronics', 'hiking', 'caribbean'].map((n) => `tpl-${n}`));
+    });
+
     const categoryIds = new Set(DEFAULTS.categories.map((c) => c.id));
 
     it('have unique ids and only reference shipped categories', () => {

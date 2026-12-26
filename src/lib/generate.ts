@@ -6,15 +6,15 @@ import {
 
 export type NewItem = Pick<ListItem, 'name' | 'categoryId' | 'section' | 'notes'>;
 
-export interface ItemGroup {
-    category: ListCategory;
-    items:    ListItem[];
+export interface ItemGroup<C, I> {
+    category: C;
+    items:    I[];
 }
 
-export interface SectionGroup {
+export interface SectionGroup<C, I> {
     id:     Section;
     title:  string;
-    groups: ItemGroup[];
+    groups: ItemGroup<C, I>[];
 }
 
 /** Finds the list's copy of a shared category, adding it at the end if the list has none. */
@@ -113,14 +113,31 @@ export function clearChecks(list: PackingList): PackingList {
     return { ...list, items: list.items.map((item) => ({ ...item, checked: false })) };
 }
 
-/** Arranges a list for display by section then category, omitting empty headings. */
-export function groupList(list: PackingList, completedToBottom = false): SectionGroup[] {
+/** Arranges items by section then category, in the order of the categories given, omitting empty headings. */
+export function groupItems<C extends Category, I extends { section: Section; categoryId: string }>(categories: C[], items: I[]): SectionGroup<C, I>[] {
     return SECTIONS.map(({ id, title }) => ({
         id,
         title,
-        groups: list.categories.map((category) => {
-            const items = list.items.filter((item) => item.section === id && item.categoryId === category.id);
-            return { category, items: completedToBottom ? items.sort((a, b) => Number(a.checked) - Number(b.checked)) : items };
-        }).filter((group) => group.items.length > 0),
+        groups: categories
+            .map((category) => ({ category, items: items.filter((item) => item.section === id && item.categoryId === category.id) }))
+            .filter((group) => group.items.length > 0),
     })).filter((section) => section.groups.length > 0);
+}
+
+export function groupList(list: PackingList, completedToBottom = false): SectionGroup<ListCategory, ListItem>[] {
+    const sections = groupItems(list.categories, list.items);
+    if (completedToBottom) {
+        sections.forEach((section) => section.groups.forEach((group) => group.items.sort((a, b) => Number(a.checked) - Number(b.checked))));
+    }
+    return sections;
+}
+
+/** A template's categories in the order first used, which is the order a generated list gets. */
+export function usedCategories(items: { categoryId: string }[], categories: Category[]): Category[] {
+    return [...new Set(items.map((item) => item.categoryId))].flatMap((id) => categories.find((c) => c.id === id) ?? []);
+}
+
+/** Regroups a template's items so that categories are first used in the order given. */
+export function reorderTemplateCategories<I extends { categoryId: string }>(items: I[], orderedIds: string[]): I[] {
+    return [...items].sort((a, b) => orderedIds.indexOf(a.categoryId) - orderedIds.indexOf(b.categoryId));
 }
