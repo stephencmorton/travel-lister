@@ -25,12 +25,12 @@
     }
 
     async function importFile(event: Event) {
-        const content = await pickedFile(event);
-        if (content === null) {
-            return;
-        }
         message = error = '';
         try {
+            const content = await pickedFile(event);
+            if (content === null) {
+                return;
+            }
             const file  = parseTemplatesFile(content);
             const names = clashingTemplates(store.libraryData, file);
             if (names.length > 0) {

@@ -23,6 +23,10 @@
     let season     = $state<Season | ''>('');
     let editing    = $state(false);
     let added      = $state('');
+    let dateError  = $state('');
+
+    let departureInput = $state<HTMLInputElement>();
+    let returnInput    = $state<HTMLInputElement>();
 
     const template = $derived(store.library.templates.find((t) => t.id === templateId));
 
@@ -30,10 +34,23 @@
         store.updateList(id, change);
     }
 
-    /** Turns a category choice into a category of this list. */
+    /** Turns a category choice into a category of this list, or nothing if the shared category has since gone. */
     function inList(current: PackingList, value: string) {
-        const shared = value.startsWith(SHARED) && store.library.categories.find((c) => SHARED + c.id === value);
-        return shared ? ensureListCategory(current, shared) : { list: current, id: value };
+        if (!value.startsWith(SHARED)) {
+            return { list: current, id: value };
+        }
+        const shared = store.library.categories.find((c) => SHARED + c.id === value);
+        return shared && ensureListCategory(current, shared);
+    }
+
+    /** Saves both dates, unless they are the wrong way round; the fields keep what was typed. */
+    function saveDates() {
+        const departure  = departureInput!.value;
+        const returnDate = returnInput!.value;
+        dateError        = departure && returnDate && returnDate < departure ? 'The return date is before the departure, so the dates have not been saved.' : '';
+        if (!dateError) {
+            update((current) => ({ ...current, departure, returnDate }));
+        }
     }
 
     function change(itemId: string, changes: Partial<ListItem>) {
@@ -42,17 +59,17 @@
                 return updateItem(current, itemId, changes);
             }
             const target = inList(current, changes.categoryId);
-            return updateItem(target.list, itemId, { ...changes, categoryId: target.id });
+            return target ? updateItem(target.list, itemId, { ...changes, categoryId: target.id }) : current;
         });
     }
 
     /** Adds an item, returning the id its category has in this list. */
-    function add({ name, notes, categoryId, section }: NewItem): string {
-        let used = categoryId;
+    function add({ name, notes, categoryId, section }: NewItem): string | undefined {
+        let used: string | undefined;
         update((current) => {
             const target = inList(current, categoryId);
-            used         = target.id;
-            return addItem(target.list, { name, notes, section, categoryId: target.id });
+            used         = target?.id;
+            return target ? addItem(target.list, { name, notes, section, categoryId: target.id }) : current;
         });
         return used;
     }
@@ -95,13 +112,14 @@
             </label>
             <label class="field">
                 Departure
-                <input type="date" value={list.departure} onchange={(e) => { const departure = e.currentTarget.value; update((l) => ({ ...l, departure })); }}>
+                <input type="date" value={list.departure} bind:this={departureInput} onchange={saveDates}>
             </label>
             <label class="field">
                 Return
-                <input type="date" value={list.returnDate} onchange={(e) => { const returnDate = e.currentTarget.value; update((l) => ({ ...l, returnDate })); }}>
+                <input type="date" value={list.returnDate} bind:this={returnInput} onchange={saveDates}>
             </label>
         </div>
+        {#if dateError}<p class="error" role="alert">{dateError}</p>{/if}
         <p><small>From: {list.sources.map((s) => (s.season ? `${s.name} (${s.season})` : s.name)).join(', ') || 'no templates'}</small></p>
         <div class="actions">
             <a class="button" href="#/new/{list.id}">Reuse templates</a>

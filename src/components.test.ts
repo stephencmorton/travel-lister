@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/svelte';
+import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import App from './App.svelte';
@@ -146,6 +146,17 @@ describe('list editing', () => {
         expect(list.items.slice(-2).map((i) => i.categoryId)).toEqual([gifts.id, gifts.id]);
     });
 
+    it('does not save a return date earlier than the departure', async () => {
+        show(`#/list/${addList().id}`);
+        await fireEvent.change(screen.getByLabelText('Departure'), { target: { value: '2027-01-05' } });
+        await fireEvent.change(screen.getByLabelText('Return'), { target: { value: '2027-01-04' } });
+        expect(store.lists[0]).toMatchObject({ departure: '2027-01-05', returnDate: '' });
+        expect(screen.getByText(/before the departure/)).toHaveAttribute('role', 'alert');
+        await fireEvent.change(screen.getByLabelText('Return'), { target: { value: '2027-01-09' } });
+        expect(store.lists[0].returnDate).toBe('2027-01-09');
+        expect(screen.queryByText(/before the departure/)).not.toBeInTheDocument();
+    });
+
     it('adds another template and reports how many items were new', async () => {
         const { id, items } = addList();
         show(`#/list/${id}`);
@@ -189,6 +200,17 @@ describe('templates files', () => {
     });
 });
 
+describe('unreadable files', () => {
+    it.each([['#/', 'Import list'], ['#/templates', 'Import templates'], ['#/data', 'Restore backup']])('are reported at %s', async (hash, label) => {
+        const file = new File(['x'], 'broken.yaml');
+        file.text  = () => Promise.reject(new Error('permission lost'));
+        show(hash);
+        // the Backup page takes another extension, which is not what is being tested
+        await userEvent.setup({ applyAccept: false }).upload(screen.getByLabelText(label), file);
+        expect(await screen.findByRole('alert')).toHaveTextContent('could not be read');
+    });
+});
+
 describe('checklist', () => {
     it('saves checks, can move them to the bottom, and clears them after confirmation', async () => {
         const { id } = addList();
@@ -226,11 +248,16 @@ describe('management screens', () => {
         lists.unmount();
     });
 
-    it('reports unreadable stored data', () => {
+    it('reports unreadable stored data, and discards it only after confirmation', async () => {
         storage.setItem(LISTS_KEY, '{broken');
         store = new Store(storage);
         show('#/data');
         expect(screen.getByRole('button', { name: 'Export backup' })).toBeDisabled();
-        expect(button('Discard it and start again')).toBeInTheDocument();
+        await user.click(button('Discard it and start again'));
+        await user.click(button('Cancel'));
+        expect(storage.getItem(LISTS_KEY)).toBe('{broken');
+        await user.click(button('Discard it and start again'));
+        await user.click(button('Discard'));
+        expect(storage.getItem(LISTS_KEY)).toBeNull();
     });
 });

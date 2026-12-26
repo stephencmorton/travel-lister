@@ -13,12 +13,12 @@
     let error    = $state('');
 
     async function importFile(event: Event) {
-        const content = await pickedFile(event);
-        if (content === null) {
-            return;
-        }
         error = '';
         try {
+            const content = await pickedFile(event);
+            if (content === null) {
+                return;
+            }
             const list = parseListFile(content, resolveAll(store.libraryData));
             if (store.listNamed(list.name)) {
                 clashing = list;

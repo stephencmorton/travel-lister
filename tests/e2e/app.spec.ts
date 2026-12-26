@@ -171,3 +171,13 @@ test('each new screen opens at the top', async ({ page }) => {
     await page.getByRole('link', { name: 'Templates', exact: true }).dispatchEvent('click');
     await top();
 });
+
+test('explains itself when the browser blocks storage', async ({ page }) => {
+    await page.addInitScript(() => Object.defineProperty(window, 'localStorage', {
+        get: () => {
+            throw new DOMException('The operation is insecure.', 'SecurityError');
+        },
+    }));
+    await page.goto('./');
+    await expect(page.getByRole('alert')).toContainText('storage');
+});
