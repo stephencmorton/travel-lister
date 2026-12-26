@@ -17,6 +17,11 @@
     const page   = $derived(route[0]);
     const broken = $derived(Object.keys(store.loadErrors).length > 0);
 
+    function onhashchange() {
+        hash = location.hash;
+        window.scrollTo(0, 0);
+    }
+
     function onstorage(event: StorageEvent) {
         for (const key of [LIBRARY_KEY, LISTS_KEY] as const) {
             if (event.key === key || event.key === null) {
@@ -26,16 +31,18 @@
     }
 </script>
 
-<svelte:window onhashchange={() => (hash = location.hash)} {onstorage} />
+<svelte:window {onhashchange} {onstorage} />
 
 <header class="screen">
-    <strong>Travel Lister</strong>
-    <nav>
-        <a href="#/" aria-current={['', 'list', 'new'].includes(page) ? 'page' : undefined}>Lists</a>
-        <a href="#/templates" aria-current={page === 'templates' ? 'page' : undefined}>Templates</a>
-        <a href="#/categories" aria-current={page === 'categories' ? 'page' : undefined}>Categories</a>
-        <a href="#/data" aria-current={page === 'data' ? 'page' : undefined}>Backup</a>
-    </nav>
+    <div class="bar">
+        <span class="brand"><img src="./icon.svg" alt="">Travel Lister</span>
+        <nav>
+            <a href="#/" aria-current={['', 'list', 'new'].includes(page) ? 'page' : undefined}>Lists</a>
+            <a href="#/templates" aria-current={page === 'templates' ? 'page' : undefined}>Templates</a>
+            <a href="#/categories" aria-current={page === 'categories' ? 'page' : undefined}>Categories</a>
+            <a href="#/data" aria-current={page === 'data' ? 'page' : undefined}>Backup</a>
+        </nav>
+    </div>
 </header>
 
 {#if broken}

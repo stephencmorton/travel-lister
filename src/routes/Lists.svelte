@@ -1,9 +1,10 @@
 <script lang="ts">
     import ConfirmDialog from '../components/ConfirmDialog.svelte';
     import { download, pickedFile } from '../files';
+    import { resolveAll } from '../lib/library';
     import type { PackingList } from '../lib/model';
     import type { Store } from '../lib/store.svelte';
-    import { exportList, parseListFile } from '../lib/transfer';
+    import { listToYaml, parseListFile } from '../lib/yaml';
 
     let { store }: { store: Store } = $props();
 
@@ -12,14 +13,14 @@
     let error    = $state('');
 
     async function importFile(event: Event) {
-        const content = await pickedFile(event);
-        if (content === null) {
-            return;
-        }
         error = '';
         try {
-            const list = parseListFile(content);
-            if (store.lists.some((other) => other.id === list.id)) {
+            const content = await pickedFile(event);
+            if (content === null) {
+                return;
+            }
+            const list = parseListFile(content, resolveAll(store.libraryData));
+            if (store.listNamed(list.name)) {
                 clashing = list;
             } else {
                 store.importList(list, 'keep');
@@ -38,7 +39,7 @@
 <h1>Lists</h1>
 <div class="actions">
     <a class="button primary" href="#/new">New list</a>
-    <label class="button">Import list<input type="file" accept=".json,application/json" class="visually-hidden" onchange={importFile}></label>
+    <label class="button">Import list<input type="file" accept=".yaml,.yml" class="visually-hidden" onchange={importFile}></label>
 </div>
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 
@@ -54,7 +55,7 @@
             </div>
             <a class="button" href="#/list/{list.id}/check">Checklist</a>
             <a class="button" href="#/new/{list.id}">Reuse templates</a>
-            <button type="button" onclick={() => download(list.name, exportList(list))}>Export</button>
+            <button type="button" onclick={() => download(list.name, listToYaml(list), 'yaml')}>Export</button>
             <button type="button" class="danger" onclick={() => (deleting = list)}>Delete</button>
         </li>
     {/each}

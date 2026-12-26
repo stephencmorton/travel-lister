@@ -96,3 +96,14 @@ Code follows your global standards: ASCII only, 4-space indent, aligned assignme
 - `npm run check`, `npm test`, `npm run test:e2e`, `npm run build`.
 - In a browser: drag reorder, print preview, phone-width checklist.
 - For you to do: push, set GitHub Pages source to "GitHub Actions", print a real list, and try a list on your phone. On iPhone, install to the home screen before importing, as it is stored separately from Safari.
+
+## Second round of changes
+Where this differs from the sections above, this applies.
+
+- **Modes**: a coloured bar (`ModeBar.svelte`) names the current activity and what a change affects.
+- **Click-to-edit**: `ItemBoard.svelte` shows list and template items as text by section and category, and edits one in place.
+  Items are dragged within a category; template categories can be reordered too.
+- **YAML** (`src/lib/yaml.ts`): templates files and single-list files refer to things by name. The full backup remains JSON (`transfer.ts`).
+  The YAML list file replaces the JSON one, and list import clashes are detected by name.
+- **Defaults** are written in `src/lib/defaults.yaml` with fixed ids.
+- **Own templates**: export and import from the Templates page, and a setting that hides unchanged defaults.

@@ -66,14 +66,15 @@ describe('storage', () => {
 });
 
 describe('import and restore', () => {
-    it('adds an imported list, and on an id clash replaces or keeps both', () => {
+    it('adds an imported list, and on a name clash replaces or keeps both', () => {
         const { store } = setup();
         const list = trip(store);
         store.importList(list, 'replace');
-        store.importList({ ...list, name: 'Newer' }, 'replace');
-        expect(store.lists.map((l) => l.name)).toEqual(['Newer']);
-        store.importList(list, 'keep');
-        expect(store.lists.map((l) => l.name)).toEqual(['Trip (imported)', 'Newer']);
+        store.importList({ ...list, id: 'other', name: ' TRIP ', departure: '2027-01-02' }, 'replace');
+        expect(store.lists).toHaveLength(1);
+        expect(store.lists[0]).toMatchObject({ id: list.id, departure: '2027-01-02' });
+        store.importList({ ...trip(store), name: 'Trip' }, 'keep');
+        expect(store.lists.map((l) => l.name)).toEqual(['Trip (imported)', ' TRIP ']);
         expect(new Set(store.lists.map((l) => l.id)).size).toBe(2);
     });
 

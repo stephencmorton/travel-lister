@@ -86,7 +86,8 @@ const libraryShape = record({
     categories:        collection({ name: text }),
     removedCategories: list(text),
     categoryOrder:     list(text),
-    settings:          record({ completedToBottom: flag }),
+    // hideDefaultTemplates is absent from data saved by the first version
+    settings:          record({ completedToBottom: flag, hideDefaultTemplates: (value, path) => value === undefined || flag(value, path) }),
 });
 
 const listsShape: Check = (value, path) => {
@@ -131,29 +132,11 @@ export function exportBackup(library: LibraryData, lists: ListsData): string {
     return JSON.stringify({ app: APP, kind: 'backup', version: DATA_VERSION, library, lists }, null, 4);
 }
 
-export function exportList(packingList: PackingList): string {
-    return JSON.stringify({ app: APP, kind: 'list', version: DATA_VERSION, list: packingList }, null, 4);
-}
-
-function parseFile(source: string, kind: 'backup' | 'list'): Record<string, unknown> {
+export function parseBackup(source: string): { library: LibraryData; lists: ListsData } {
     const file = parseJson(source);
-    if (file.app !== APP) {
-        throw new Error('This file was not exported by Travel Lister.');
-    }
-    if (file.kind !== kind) {
-        throw new Error(file.kind === 'list' ? 'This is a single list. Import it from the Lists page.' : 'This is a full backup. Restore it from the Backup page.');
+    if (file.app !== APP || file.kind !== 'backup') {
+        throw new Error('This file is not a Travel Lister backup.');
     }
     version(file.version, 'file');
-    return file;
-}
-
-export function parseBackup(source: string): { library: LibraryData; lists: ListsData } {
-    const file = parseFile(source, 'backup');
     return { library: checkLibrary(file.library), lists: checkLists(file.lists) };
-}
-
-export function parseListFile(source: string): PackingList {
-    const file = parseFile(source, 'list');
-    packing(file.list, 'list');
-    return file.list as PackingList;
 }

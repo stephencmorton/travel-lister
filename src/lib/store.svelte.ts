@@ -1,5 +1,5 @@
 import { resolveLibrary } from './library';
-import { emptyLibrary, emptyLists, newId, type LibraryData, type ListsData, type PackingList } from './model';
+import { emptyLibrary, emptyLists, normalizeName, type LibraryData, type ListsData, type PackingList } from './model';
 import { exportBackup, parseBackup, parseLibrary, parseLists } from './transfer';
 
 export const LIBRARY_KEY = 'travel-lister.library';
@@ -83,14 +83,19 @@ export class Store {
         this.#setLists(this.lists.filter((list) => list.id !== id));
     }
 
-    /** Adds an imported list; an id clash either replaces the existing list or keeps both. */
+    listNamed(name: string): PackingList | undefined {
+        return this.lists.find((list) => normalizeName(list.name) === normalizeName(name));
+    }
+
+    /** Adds an imported list; a name clash either replaces the existing list or keeps both. */
     importList(list: PackingList, onClash: 'replace' | 'keep') {
-        if (!this.lists.some((other) => other.id === list.id)) {
+        const existing = this.listNamed(list.name);
+        if (!existing) {
             this.addList(list);
         } else if (onClash === 'replace') {
-            this.updateList(list.id, () => list);
+            this.updateList(existing.id, () => ({ ...list, id: existing.id }));
         } else {
-            this.addList({ ...list, id: newId(), name: `${list.name} (imported)` });
+            this.addList({ ...list, name: `${list.name} (imported)` });
         }
     }
 

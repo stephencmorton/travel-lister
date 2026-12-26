@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/svelte';
+import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import App from './App.svelte';
@@ -46,17 +46,36 @@ describe('template editor', () => {
         expect(template('tpl-ski').items.at(-1)).toMatchObject({ name: 'Hand warmers', section: 'pack', season: null });
         expect(screen.getByLabelText('New item name')).toHaveValue('');
 
-        const first = screen.getAllByLabelText('Item name')[0];
-        await user.clear(first);
+        await user.click(button('Edit Ski jacket'));
+        const field = screen.getByLabelText('Item name');
+        expect(field).toHaveFocus();
+        await user.clear(field);
         await user.tab();
-        expect(first).toHaveValue('Ski jacket');
-        await user.clear(first);
-        await user.type(first, 'Shell jacket');
-        await user.tab();
+        expect(field).toHaveValue('Ski jacket');
+        await user.clear(field);
+        await user.type(field, 'Shell jacket{Enter}');
         expect(template('tpl-ski').items[0].name).toBe('Shell jacket');
+        expect(screen.queryByLabelText('Item name')).not.toBeInTheDocument();
+        expect(button('Edit Shell jacket')).toHaveFocus();
 
+        await user.click(button('Edit Shell jacket'));
+        await user.selectOptions(screen.getByLabelText('Season for Shell jacket'), 'winter');
+        await user.keyboard('{Escape}');
+        expect(button('Edit Shell jacket')).toHaveTextContent('winter');
+
+        await user.click(button('Edit Shell jacket'));
         await user.click(button('Remove Shell jacket'));
         expect(template('tpl-ski').items.map((i) => i.name)).not.toContain('Shell jacket');
+    });
+
+    it('adds several items in a row under a category, and Escape stops', async () => {
+        show('#/templates/tpl-ski');
+        await user.click(button('Edit the original'));
+        await user.click(button('Add item to Toiletries (To pack)'));
+        await user.keyboard('Soap{Enter}Comb{Enter}{Escape}');
+        const added = template('tpl-ski').items.slice(-2);
+        expect(added.map((i) => [i.name, i.categoryId])).toEqual([['Soap', 'cat-toiletries'], ['Comb', 'cat-toiletries']]);
+        expect(screen.queryByPlaceholderText(/Esc to stop/)).not.toBeInTheDocument();
     });
 });
 
@@ -102,6 +121,7 @@ describe('list editing', () => {
         const { id } = addList();
         show(`#/list/${id}`);
         await user.type(screen.getByLabelText('New item name'), 'Chocolate{Enter}');
+        await user.click(button('Edit Chocolate'));
         await user.selectOptions(screen.getByLabelText('Category for Chocolate'), 'Gifts');
         const [list] = store.lists;
         const gifts  = list.categories.find((c) => c.name === 'Gifts')!;
@@ -116,12 +136,78 @@ describe('list editing', () => {
         expect(screen.getByRole('option', { name: 'Christmas' })).toBeEnabled();
     });
 
+    it('keeps adding to a category the list did not have, once it has it', async () => {
+        show(`#/list/${addList().id}`);
+        await user.selectOptions(screen.getByLabelText('New item category'), 'Gifts');
+        await user.type(screen.getByLabelText('New item name'), 'Card{Enter}');
+        await user.type(screen.getByLabelText('New item name'), 'Ribbon{Enter}');
+        const [list] = store.lists;
+        const gifts  = list.categories.find((c) => c.name === 'Gifts')!;
+        expect(list.items.slice(-2).map((i) => i.categoryId)).toEqual([gifts.id, gifts.id]);
+    });
+
+    it('does not save a return date earlier than the departure', async () => {
+        show(`#/list/${addList().id}`);
+        await fireEvent.change(screen.getByLabelText('Departure'), { target: { value: '2027-01-05' } });
+        await fireEvent.change(screen.getByLabelText('Return'), { target: { value: '2027-01-04' } });
+        expect(store.lists[0]).toMatchObject({ departure: '2027-01-05', returnDate: '' });
+        expect(screen.getByText(/before the departure/)).toHaveAttribute('role', 'alert');
+        await fireEvent.change(screen.getByLabelText('Return'), { target: { value: '2027-01-09' } });
+        expect(store.lists[0].returnDate).toBe('2027-01-09');
+        expect(screen.queryByText(/before the departure/)).not.toBeInTheDocument();
+    });
+
     it('adds another template and reports how many items were new', async () => {
         const { id, items } = addList();
         show(`#/list/${id}`);
         await user.selectOptions(screen.getByLabelText('Template to add'), 'Christmas');
         await user.click(button('Add to list'));
         expect(screen.getByRole('status')).toHaveTextContent(`Added ${store.lists[0].items.length - items.length} items from Christmas.`);
+    });
+});
+
+describe('mode indication', () => {
+    it.each([
+        ['#/new',                 'New list',                      'Choose templates'],
+        ['#/templates/tpl-ski',   'Editing template: Ski holiday', 'not existing ones'],
+        ['#/list/ID',             'Editing list: Trip',            'only this list'],
+        ['#/list/ID/check',       'Packing: Trip',                 'Tick items off'],
+    ])('names the mode at %s', (hash, title, hint) => {
+        show(hash.replace('ID', addList().id));
+        const heading = screen.getByRole('heading', { level: 1, name: title });
+        expect(heading.parentElement).toHaveTextContent(hint);
+    });
+});
+
+describe('templates files', () => {
+    const upload = (text: string) => user.upload(screen.getByLabelText('Import templates'), new File([text], 'mine.yaml'));
+
+    it('imports, asks about a differing template, and reports a bad file', async () => {
+        show('#/templates');
+        // categories can be exported even before any template is the user's own
+        expect(button('Export my templates')).toBeEnabled();
+        await upload('travel-lister: templates\ntemplates:\n  - name: Ski holiday\n    to pack:\n      Clothing: [Onesie]');
+        await user.click(button('Replace'));
+        expect(template('tpl-ski').items.map((i) => i.name)).toEqual(['Onesie']);
+        await upload('nonsense');
+        expect(screen.getByRole('alert')).toHaveTextContent('not a Travel Lister templates file');
+    });
+
+    it('can hide the default templates that were not changed', async () => {
+        show('#/templates');
+        await user.click(checkbox(/Hide default templates/));
+        expect(store.library.templates).toEqual([]);
+    });
+});
+
+describe('unreadable files', () => {
+    it.each([['#/', 'Import list'], ['#/templates', 'Import templates'], ['#/data', 'Restore backup']])('are reported at %s', async (hash, label) => {
+        const file = new File(['x'], 'broken.yaml');
+        file.text  = () => Promise.reject(new Error('permission lost'));
+        show(hash);
+        // the Backup page takes another extension, which is not what is being tested
+        await userEvent.setup({ applyAccept: false }).upload(screen.getByLabelText(label), file);
+        expect(await screen.findByRole('alert')).toHaveTextContent('could not be read');
     });
 });
 
@@ -162,11 +248,16 @@ describe('management screens', () => {
         lists.unmount();
     });
 
-    it('reports unreadable stored data', () => {
+    it('reports unreadable stored data, and discards it only after confirmation', async () => {
         storage.setItem(LISTS_KEY, '{broken');
         store = new Store(storage);
         show('#/data');
         expect(screen.getByRole('button', { name: 'Export backup' })).toBeDisabled();
-        expect(button('Discard it and start again')).toBeInTheDocument();
+        await user.click(button('Discard it and start again'));
+        await user.click(button('Cancel'));
+        expect(storage.getItem(LISTS_KEY)).toBe('{broken');
+        await user.click(button('Discard it and start again'));
+        await user.click(button('Discard'));
+        expect(storage.getItem(LISTS_KEY)).toBeNull();
     });
 });

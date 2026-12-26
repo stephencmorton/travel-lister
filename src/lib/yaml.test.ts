@@ -1,0 +1,110 @@
+import { describe, expect, it } from 'vitest';
+import { generateList, removeItem, updateItem } from './generate';
+import { resolveLibrary } from './library';
+import { emptyLibrary, type PackingList } from './model';
+import { item, makeTemplate, testDefaults } from './test-helpers';
+import { listToYaml, parseDefaults, parseListFile, parseTemplatesFile, templateSignature, templatesToYaml } from './yaml';
+
+const library = resolveLibrary(emptyLibrary(), testDefaults);
+const details = { name: 'Trip: 2027', departure: '2027-01-02', returnDate: '' };
+
+/** A list without its ids, showing what a file must preserve. */
+function content({ categories, items, sources, id, ...rest }: PackingList) {
+    const named = items.map(({ id: itemId, categoryId, ...item }) => ({ ...item, category: categories.find((c) => c.id === categoryId)! }));
+    // only the order within a section and category is visible, so only that is compared
+    const group = (item: (typeof named)[number]) => `${item.section}/${item.category.name}`;
+    named.sort((a, b) => group(a).localeCompare(group(b)));
+    return { ...rest, sources, items: named.map(({ category, ...item }) => ({ ...item, category: category.name, source: category.sourceId })) };
+}
+
+const bySection = (list: PackingList) => (['pack', 'prepare'] as const).map((section) => content(list).items.filter((i) => i.section === section));
+
+describe('list files', () => {
+    let list = generateList(details, [{ templateId: 'a', season: null }, { templateId: 'b', season: 'winter' }], library);
+    list     = updateItem(list, list.items[0].id, { checked: true, notes: 'wool: "warm"' });
+    list     = removeItem(list, list.items[1].id);
+
+    it('are readable, naming things and leaving out ids and empty values', () => {
+        expect(listToYaml(list)).toBe([
+            'travel-lister: list',
+            'name: "Trip: 2027"',
+            'departure: 2027-01-02',
+            'templates:',
+            '  - Template a',
+            '  - name: Template b',
+            '    season: winter',
+            'to pack:',
+            '  Clothes:',
+            '    - name: Socks',
+            '      notes: \'wool: "warm"\'',
+            '      done: true',
+            '    - Scarf',
+            'to prepare:',
+            '  Home:',
+            '    - Lock up',
+            'removed:',
+            '  - soap',
+            '',
+        ].join('\n'));
+    });
+
+    it('round trip everything but ids', () => {
+        expect(content(parseListFile(listToYaml(list), library))).toEqual(content(list));
+    });
+
+    it.each(['2025', 'true', 'null', '- dash', '# hash', 'a: b', '[x]', "it's", '007', '~'])('keep the name %s as text', (name) => {
+        const odd = updateItem(list, list.items[0].id, { name });
+        expect(parseListFile(listToYaml(odd), library).items[0].name).toBe(name);
+    });
+
+    it('keep the category order of each section when the sections differ', () => {
+        const source = ['travel-lister: list', 'name: x', 'to pack:', '  B: [one]', 'to prepare:', '  A: [two]', '  B: [three]'].join('\n');
+        const parsed = parseListFile(source, library);
+        expect(parsed.categories.map((c) => c.name)).toEqual(['A', 'B']);
+        expect(bySection(parseListFile(listToYaml(parsed), library))).toEqual(bySection(parsed));
+    });
+
+    it('mark a source template that is not found as missing', () => {
+        const parsed = parseListFile('travel-lister: list\nname: x\ntemplates: [Gone]', library);
+        expect(parsed.sources).toEqual([{ templateId: 'missing:Gone', name: 'Gone', season: null }]);
+        expect(parsed.items).toEqual([]);
+    });
+});
+
+describe('templates files', () => {
+    const templates = [makeTemplate('x', [item('Socks'), item('Shorts', 'c-clothes', 'pack', 'summer'), item('Lock up', 'c-home', 'prepare', null, 'back door')])];
+
+    it('round trip everything but ids', () => {
+        const file = parseTemplatesFile(templatesToYaml(library.categories, templates));
+        expect(file.categories).toEqual(['Clothes', 'Washing', 'Home']);
+        expect(templateSignature(file.templates[0])).toBe(templateSignature(templates[0], library.categories));
+    });
+
+    it.each([
+        ['key: [unclosed',                                                                  'not valid YAML'],
+        ['just text',                                                                       'not a Travel Lister templates file'],
+        ['travel-lister: list\nname: x',                                                    'Import it from the Lists page'],
+        ['travel-lister: templates\ntemplates: oops',                                       'templates: expected a list'],
+        ['travel-lister: templates\ntemplates:\n  - to pack: {}',                           'templates[1].name'],
+        ['travel-lister: templates\ntemplates:\n  - name: x\n    to prepair: {}',           'unknown entry "to prepair"'],
+        ['travel-lister: templates\ntemplates:\n  - name: x\n    to pack: [a]',             'expected "key: value"'],
+        ['travel-lister: templates\ntemplates:\n  - name: x\n    to pack:\n      C:\n        - Check: passport', 'templates[1].to pack.C[1]: unknown entry "Check"'],
+        ['travel-lister: templates\ntemplates:\n  - name: x\n    to pack:\n      C:\n        - {name: a, season: spring}', 'season must be'],
+    ])('reject a bad file, saying where: %#', (source, message) => {
+        expect(() => parseTemplatesFile(source)).toThrow(message);
+    });
+
+    it.each([
+        ['name: x\ndeparture: tomorrow',                             'departure: expected a date'],
+        ['name: x\ndeparture: 2027-02-30',                           'departure: expected a date'],
+        ['name: x\nreturn: 2027-13-01',                              'return: expected a date'],
+        ['name: x\ndeparture: 2027-01-05\nreturn: 2027-01-04',       'return: is before the departure'],
+        ['name: x\nto pack:\n  C:\n    - {name: a, done: maybe}',    'done must be true or false'],
+    ])('reject a bad list file: %#', (body, message) => {
+        expect(() => parseListFile(`travel-lister: list\n${body}`, library)).toThrow(message);
+    });
+
+    it('reject shipped defaults that name an unknown category', () => {
+        expect(() => parseDefaults('travel-lister: defaults\ntemplates:\n  - id: t\n    name: T\n    to pack:\n      Nope: [a]')).toThrow('unknown category "Nope"');
+    });
+});

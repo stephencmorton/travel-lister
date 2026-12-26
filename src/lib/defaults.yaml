@@ -1,0 +1,219 @@
+# Templates shipped with the app. Ids are stored in user data: never change or reuse one.
+# Item ids derive from the item name.
+travel-lister: defaults
+categories:
+  - id: cat-clothing
+    name: Clothing
+  - id: cat-toiletries
+    name: Toiletries
+  - id: cat-electronics
+    name: Electronics
+  - id: cat-documents
+    name: Travel documents
+  - id: cat-entertainment
+    name: Entertainment
+  - id: cat-gifts
+    name: Gifts
+  - id: cat-home
+    name: Home preparation
+templates:
+  - id: tpl-weekend
+    name: Weekend getaway
+    to pack:
+      Clothing:
+        - Underwear
+        - Socks
+        - Shirts
+        - Trousers
+        - Pyjamas
+        - name: Shorts
+          season: summer
+        - name: Warm sweater
+          season: winter
+      Toiletries:
+        - Toothbrush
+        - Toothpaste
+        - Deodorant
+        - name: Sunscreen
+          season: summer
+      Electronics:
+        - Phone charger
+      Travel documents:
+        - Wallet
+      Entertainment:
+        - Book
+    to prepare:
+      Home preparation:
+        - Lock doors and windows
+        - Take out rubbish
+  - id: tpl-week
+    name: Week away
+    to pack:
+      Clothing:
+        - 7 pairs of underwear
+        - 7 pairs of socks
+        - Shirts
+        - Trousers
+        - Pyjamas
+        - Comfortable shoes
+        - name: Shorts
+          season: summer
+        - name: Swimsuit
+          season: summer
+        - name: Warm coat
+          season: winter
+        - name: Gloves
+          season: winter
+      Toiletries:
+        - Toothbrush
+        - Toothpaste
+        - Deodorant
+        - Shampoo
+        - Razor
+        - Medications
+        - name: Sunscreen
+          season: summer
+        - name: Lip balm
+          season: winter
+      Electronics:
+        - Phone charger
+      Travel documents:
+        - Wallet
+        - Travel insurance details
+      Entertainment:
+        - Book
+    to prepare:
+      Home preparation:
+        - Arrange mail hold
+        - Water plants
+        - Empty the fridge
+        - Set thermostat
+      Travel documents:
+        - Check in online
+  - id: tpl-ski
+    name: Ski holiday
+    to pack:
+      Clothing:
+        - Ski jacket
+        - Ski trousers
+        - Base layers
+        - Ski socks
+        - Ski gloves
+        - Warm hat
+        - Neck warmer
+        - Helmet
+        - Goggles
+      Toiletries:
+        - Sunscreen
+        - Lip balm
+      Travel documents:
+        - Lift passes
+    to prepare:
+      Home preparation:
+        - name: Service skis
+          notes: Wax and sharpen edges
+      Travel documents:
+        - Book ski hire
+  - id: tpl-kids
+    name: Travelling with kids
+    to pack:
+      Clothing:
+        - Kids clothes
+        - Spare outfit in carry-on
+        - name: Sun hats
+          season: summer
+        - name: Kids snow gear
+          season: winter
+      Toiletries:
+        - Kids toothbrushes
+        - Children's medicine
+        - Wipes
+      Entertainment:
+        - Favourite soft toy
+        - Colouring books and crayons
+        - Card games
+      Electronics:
+        - Kids headphones
+    to prepare:
+      Entertainment:
+        - Download shows for the trip
+      Travel documents:
+        - Check car seat arrangements
+  - id: tpl-christmas
+    name: Christmas
+    to pack:
+      Gifts:
+        - Presents
+        - Wrapping paper and tape
+        - Christmas cards
+      Clothing:
+        - Festive outfit
+    to prepare:
+      Gifts:
+        - Buy presents
+        - name: Wrap presents
+          notes: Leave unwrapped if flying
+      Home preparation:
+        - Turn off Christmas lights
+  - id: tpl-electronics
+    name: Travel electronics
+    to pack:
+      Electronics:
+        - Phone charger
+        - Laptop and charger
+        - Headphones
+        - Power bank
+        - Camera
+        - Plug adapter
+      Entertainment:
+        - E-reader
+    to prepare:
+      Electronics:
+        - Charge all devices
+        - Download offline maps
+  - id: tpl-hiking
+    name: Hiking holiday
+    to pack:
+      Clothing:
+        - Hiking boots
+        - Hiking socks
+        - Waterproof jacket
+        - Quick-dry trousers
+        - name: Sun hat
+          season: summer
+        - name: Insulated jacket
+          season: winter
+      Toiletries:
+        - Blister plasters
+        - name: Insect repellent
+          season: summer
+        - Sunscreen
+      Electronics:
+        - Head torch
+      Travel documents:
+        - Trail maps
+    to prepare:
+      Clothing:
+        - Break in new boots
+      Travel documents:
+        - Check trail conditions
+  - id: tpl-caribbean
+    name: Caribbean travel
+    to pack:
+      Travel documents:
+        - Passport
+      Clothing:
+        - Swimsuit
+        - Sandals
+        - Light shirts
+        - Sun hat
+        - Sunglasses
+      Toiletries:
+        - name: Sunscreen
+          notes: Reef safe
+        - After-sun lotion
+        - Insect repellent
+    to prepare:
+      Travel documents:
+        - Check passport expiry
+        - Check entry requirements
