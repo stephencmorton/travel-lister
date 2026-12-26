@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { Snippet } from 'svelte';
+    import { onMount, type Snippet } from 'svelte';
 
     interface Props {
         mode:     'create' | 'template' | 'list' | 'pack';
@@ -10,6 +10,9 @@
     }
 
     let { mode, title, hint, listId, actions }: Props = $props();
+
+    // some screens are swapped in without the address changing
+    onMount(() => window.scrollTo(0, 0));
 </script>
 
 <div class="mode-bar screen {mode}">

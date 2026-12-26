@@ -8,7 +8,10 @@
 </script>
 
 <div class="print-only">
-    <h1>{list.name} {#if dates}<small>{dates}</small>{/if}</h1>
+    <header>
+        <h1>{list.name}</h1>
+        {#if dates}<p>{dates}</p>{/if}
+    </header>
     {#each groupList(list) as section (section.id)}
         <h2>{section.title}</h2>
         <div class="columns">
@@ -19,7 +22,7 @@
                         {#each group.items as item (item.id)}
                             <li>
                                 <span class="box"></span>
-                                <span>{item.name}{#if item.notes}<em>{` - ${item.notes}`}</em>{/if}</span>
+                                <span>{item.name}{#if item.notes}<small>{item.notes}</small>{/if}</span>
                             </li>
                         {/each}
                     </ul>

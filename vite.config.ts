@@ -16,7 +16,7 @@ export default defineConfig({
                 description:      'Packing lists from reusable templates',
                 display:          'standalone',
                 start_url:        './',
-                theme_color:      '#1f5f8b',
+                theme_color:      '#ffffff',
                 background_color: '#ffffff',
                 icons:            [
                     { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },

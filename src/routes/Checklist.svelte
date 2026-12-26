@@ -37,23 +37,30 @@
 
         {#each groupList(list, toBottom) as section (section.id)}
             <h2>{section.title}</h2>
-            {#each section.groups as group (group.category.id)}
-                <h3>{group.category.name}</h3>
-                <ul>
-                    {#each group.items as item (item.id)}
-                        <li>
-                            <label class={['check', { done: item.checked }]}>
-                                <input
-                                    type="checkbox"
-                                    checked={item.checked}
-                                    onchange={(e) => { const checked = e.currentTarget.checked; store.updateList(list.id, (l) => updateItem(l, item.id, { checked })); }}
-                                >
-                                <span>{item.name}{#if item.notes}<small>{item.notes}</small>{/if}</span>
-                            </label>
-                        </li>
-                    {/each}
-                </ul>
-            {/each}
+            <div class="board">
+                {#each section.groups as group (group.category.id)}
+                    <section>
+                        <h3>{group.category.name}</h3>
+                        <ul>
+                            {#each group.items as item (item.id)}
+                                <li>
+                                    <label class={['check', { done: item.checked }]}>
+                                        <input
+                                            type="checkbox"
+                                            checked={item.checked}
+                                            onchange={(e) => {
+                                                const checked = e.currentTarget.checked;
+                                                store.updateList(list.id, (l) => updateItem(l, item.id, { checked }));
+                                            }}
+                                        >
+                                        <span>{item.name}{#if item.notes}<small>{item.notes}</small>{/if}</span>
+                                    </label>
+                                </li>
+                            {/each}
+                        </ul>
+                    </section>
+                {/each}
+            </div>
         {/each}
     </div>
     <PrintView {list} />

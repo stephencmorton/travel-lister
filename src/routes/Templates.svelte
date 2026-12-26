@@ -87,7 +87,7 @@
         <li>
             <div class="grow">
                 <a href="#/templates/{template.id}"><strong>{template.name}</strong></a>
-                <small>{template.items.length} items {status(template.id)}</small>
+                <small>{template.items.length} items{#if status(template.id)}<span class="tag">{status(template.id)}</span>{/if}</small>
             </div>
             <button type="button" onclick={() => store.updateLibrary((data) => duplicateTemplate(data, template.id).data)}>Duplicate</button>
             <button type="button" class="danger" onclick={() => (deleting = template)}>Delete</button>

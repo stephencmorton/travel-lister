@@ -36,6 +36,10 @@
 <p>Shared by all templates. Existing lists keep the names they were created with.</p>
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 
+{#snippet usage(count: number)}
+    <small>{count} {count === 1 ? 'template' : 'templates'}</small>
+{/snippet}
+
 <SortableList items={store.library.categories} label="Categories" onreorder={(ids) => attempt((data) => reorderCategories(data, ids))}>
     {#snippet row(category: Category)}
         <input
@@ -44,7 +48,7 @@
             value={category.name}
             onchange={(e) => { if (!attempt((data) => renameCategory(data, category.id, e.currentTarget.value))) e.currentTarget.value = category.name; }}
         >
-        <small>{templatesUsingCategory(all, category.id).length} templates</small>
+        {@render usage(templatesUsingCategory(all, category.id).length)}
         <button type="button" class="danger" aria-label="Delete {category.name}" onclick={() => attempt((data) => deleteCategory(data, category.id))}>Delete</button>
     {/snippet}
 </SortableList>

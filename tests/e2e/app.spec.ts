@@ -130,7 +130,7 @@ test('printing shows only the packing layout', async ({ page }) => {
     await expect(page.getByRole('navigation')).toBeHidden();
     await expect(page.locator('.print-only')).toBeVisible();
     await expect(page.locator('.print-only .box').first()).toBeVisible();
-    await expect(page.locator('.print-only li', { hasText: 'Service skis' })).toHaveText('Service skis - Wax and sharpen edges');
+    await expect(page.locator('.print-only li', { hasText: 'Service skis' }).locator('small')).toHaveText('Wax and sharpen edges');
     await expect(page.getByRole('button', { name: 'Print' })).toBeHidden();
 });
 
@@ -142,4 +142,32 @@ test('works offline once loaded', async ({ page, context }) => {
     await context.setOffline(true);
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Lists' })).toBeVisible();
+});
+
+test('each new screen opens at the top', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 500 });
+    const top        = () => expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    const scrollDown = async () => {
+        await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+        expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    };
+    await page.goto('./#/new');
+    await page.getByLabel('List name').fill('Alps');
+    await page.getByRole('checkbox', { name: 'Ski holiday' }).check();
+    // these steps stay at the same address
+    await scrollDown();
+    await page.getByRole('button', { name: 'Edit selected templates' }).click();
+    await top();
+    await page.getByRole('button', { name: 'Edit the original' }).click();
+    await scrollDown();
+    await page.getByRole('button', { name: 'Done editing' }).dispatchEvent('click');
+    await top();
+    // and this one moves to another
+    await scrollDown();
+    await page.getByRole('button', { name: 'Generate list' }).click();
+    await expect(page.getByRole('button', { name: 'Print' })).toBeVisible();
+    await top();
+    await scrollDown();
+    await page.getByRole('link', { name: 'Templates', exact: true }).dispatchEvent('click');
+    await top();
 });

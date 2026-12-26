@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 
-// jsdom does not implement the modal dialog methods
+// jsdom does not implement scrolling or the modal dialog methods
+window.scrollTo = () => {};
 HTMLDialogElement.prototype.showModal = function () {
     this.open = true;
 };
