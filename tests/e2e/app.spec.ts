@@ -119,7 +119,7 @@ test('your own templates can be moved to another browser', async ({ page, browse
     const other = await (await browser.newContext()).newPage();
     await other.goto('./#/templates');
     await other.getByLabel('Import templates').setInputFiles(path);
-    await other.getByLabel('Hide default templates').check();
+    await other.getByLabel('Hide unchanged default templates').check();
     await expect(other.getByRole('listitem')).toHaveCount(1);
     await expect(other.getByRole('link', { name: 'Dog trip' })).toBeVisible();
 });

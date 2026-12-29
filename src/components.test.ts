@@ -90,6 +90,16 @@ describe('favourites', () => {
     });
 });
 
+describe('install button', () => {
+    it('goes away once the app is installed', async () => {
+        show('#/');
+        await fireEvent(window, new Event('beforeinstallprompt'));
+        expect(button('Install app')).toBeTruthy();
+        await fireEvent(window, new Event('appinstalled'));
+        expect(screen.queryByRole('button', { name: 'Install app' })).toBeNull();
+    });
+});
+
 describe('new list flow', () => {
     it('keeps a ticked template when the defaults are then hidden', async () => {
         show('#/new');
@@ -219,7 +229,7 @@ describe('templates files', () => {
 
     it('can hide the default templates that were not changed', async () => {
         show('#/templates');
-        await user.click(checkbox(/Hide default templates/));
+        await user.click(checkbox(/Hide unchanged default templates/));
         expect(store.library.templates).toEqual([]);
     });
 });

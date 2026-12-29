@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { onMount } from 'svelte';
     import { LIBRARY_KEY, LISTS_KEY, type Store } from './lib/store.svelte';
     import Categories from './routes/Categories.svelte';
     import Checklist from './routes/Checklist.svelte';
@@ -12,6 +13,20 @@
     let { store }: { store: Store } = $props();
 
     let hash = $state(location.hash);
+    let installPrompt = $state<BeforeInstallPromptEvent | null>(null);
+    let installHelp   = $state(false);
+    let installed     = $state(false);
+
+    interface BeforeInstallPromptEvent extends Event {
+        prompt: () => Promise<void>;
+        userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
+    }
+
+    const iosInstall = (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))
+        && !window.matchMedia('(display-mode: standalone)').matches
+        && !(navigator as Navigator & { standalone?: boolean }).standalone;
+    const chromiumInstall = /Chrome|Chromium|Edg\//.test(navigator.userAgent)
+        && !window.matchMedia('(display-mode: standalone)').matches;
 
     const route  = $derived(hash.replace(/^#\/?/, '').split('/'));
     const page   = $derived(route[0]);
@@ -29,6 +44,36 @@
             }
         }
     }
+
+    async function install() {
+        if (iosInstall) {
+            installHelp = true;
+        } else if (installPrompt) {
+            await installPrompt.prompt();
+            await installPrompt.userChoice;
+            installPrompt = null;
+        } else {
+            installHelp = true;
+        }
+    }
+
+    onMount(() => {
+        const beforeInstall = (event: Event) => {
+            event.preventDefault();
+            installPrompt = event as BeforeInstallPromptEvent;
+        };
+        const onInstalled = () => {
+            installed     = true;
+            installHelp   = false;
+            installPrompt = null;
+        };
+        window.addEventListener('beforeinstallprompt', beforeInstall);
+        window.addEventListener('appinstalled', onInstalled);
+        return () => {
+            window.removeEventListener('beforeinstallprompt', beforeInstall);
+            window.removeEventListener('appinstalled', onInstalled);
+        };
+    });
 </script>
 
 <svelte:window {onhashchange} {onstorage} />
@@ -42,7 +87,20 @@
             <a href="#/categories" aria-current={page === 'categories' ? 'page' : undefined}>Categories</a>
             <a href="#/data" aria-current={page === 'data' ? 'page' : undefined}>Backup</a>
         </nav>
+        {#if !installed && (installPrompt || iosInstall || chromiumInstall)}
+            <button type="button" class="install-app" onclick={install}>Install app</button>
+        {/if}
     </div>
+    {#if installHelp}
+        <p class="install-help" role="status">
+            {#if iosInstall}
+                In Safari, tap Share, then Add to Home Screen.
+            {:else}
+                In Chrome, open the menu and choose Install Travel Lister.
+            {/if}
+            <button type="button" onclick={() => (installHelp = false)}>Close</button>
+        </p>
+    {/if}
 </header>
 
 {#if broken}
