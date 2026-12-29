@@ -188,8 +188,8 @@ describe('favourites', () => {
 describe('shipped defaults', () => {
     // stored user data refers to these ids, so they must never change
     it('keep their ids', () => {
-        expect(DEFAULTS.categories.map((c) => c.id)).toEqual(['clothing', 'toiletries', 'electronics', 'documents', 'entertainment', 'gifts', 'home'].map((n) => `cat-${n}`));
-        expect(DEFAULTS.templates.map((t) => t.id)).toEqual(['weekend', 'week', 'ski', 'kids', 'christmas', 'electronics', 'hiking', 'caribbean'].map((n) => `tpl-${n}`));
+        expect(DEFAULTS.categories.map((c) => c.id)).toEqual(['clothing', 'toiletries', 'electronics', 'documents', 'entertainment', 'gifts', 'home', 'outdoor', 'food', 'sports'].map((n) => `cat-${n}`));
+        expect(DEFAULTS.templates.map((t) => t.id)).toEqual(['weekend', 'week', 'ski', 'kids', 'christmas', 'electronics', 'hiking', 'caribbean', 'international', 'day-hike', 'camping', 'cycling', 'golf', 'running'].map((n) => `tpl-${n}`));
     });
 
     const categoryIds = new Set(DEFAULTS.categories.map((c) => c.id));

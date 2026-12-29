@@ -54,7 +54,7 @@ test('an item is edited in place, saved by Enter, Escape or clicking elsewhere',
     await open('Shell jacket');
     await page.getByLabel('Notes for Shell jacket').fill('the red one');
     await page.keyboard.press('Escape');
-    await open('Ski trousers');
+    await open('Ski pants');
     await page.getByLabel('Item name', { exact: true }).fill('Bib trousers');
     await open('Helmet');
     await page.reload();
@@ -64,7 +64,7 @@ test('an item is edited in place, saved by Enter, Escape or clicking elsewhere',
 
 test('items can be reordered by dragging, and the order is saved', async ({ page }) => {
     await createList(page, 'Alps', ['Ski holiday']);
-    const group  = 'To pack: Clothing';
+    const group  = 'To pack: Sports gear';
     const before = await values(page, group);
     await drag(page, group, 0, 2);
     const expected = [before[1], before[2], before[0], ...before.slice(3)];

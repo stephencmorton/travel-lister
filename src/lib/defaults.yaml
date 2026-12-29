@@ -16,6 +16,12 @@ categories:
     name: Gifts
   - id: cat-home
     name: Home preparation
+  - id: cat-outdoor
+    name: Outdoor gear
+  - id: cat-food
+    name: Food and drink
+  - id: cat-sports
+    name: Sports gear
 templates:
   - id: tpl-weekend
     name: Weekend getaway
@@ -93,9 +99,9 @@ templates:
   - id: tpl-ski
     name: Ski holiday
     to pack:
-      Clothing:
+      Sports gear:
         - Ski jacket
-        - Ski trousers
+        - Ski pants
         - Base layers
         - Ski socks
         - Ski gloves
@@ -113,32 +119,48 @@ templates:
         - name: Service skis
           notes: Wax and sharpen edges
       Travel documents:
-        - Book ski hire
+        - Book ski rental
   - id: tpl-kids
     name: Travelling with kids
     to pack:
       Clothing:
         - Kids clothes
         - Spare outfit in carry-on
+        - Comfortable shoes
         - name: Sun hats
           season: summer
         - name: Kids snow gear
           season: winter
       Toiletries:
         - Kids toothbrushes
-        - Children's medicine
+        - Children's medicines
         - Wipes
+        - Diapers or pull-ups
+        - Diaper bags
       Entertainment:
         - Favourite soft toy
         - Colouring books and crayons
         - Card games
+        - Small travel toys or activities
       Electronics:
         - Kids headphones
+      Food and drink:
+        - Child-friendly snacks
+        - Reusable water bottles
+      Travel documents:
+        - Children's travel documents
+        - Copies of relevant medical information
+      Outdoor gear:
+        - Car seat or booster, if needed
+        - Stroller or carrier, if needed
     to prepare:
       Entertainment:
         - Download shows for the trip
       Travel documents:
-        - Check car seat arrangements
+        - Check child travel document requirements
+        - Confirm car seat arrangements for transfers
+      Toiletries:
+        - Pack regular medicines and a child-appropriate first-aid kit
   - id: tpl-christmas
     name: Christmas
     to pack:
@@ -146,15 +168,30 @@ templates:
         - Presents
         - Wrapping paper and tape
         - Christmas cards
+        - Gift tags
+        - Gift list
       Clothing:
         - Festive outfit
+        - Comfortable clothes for the visit
+        - name: Warm layers and waterproof outerwear
+          season: winter
+      Electronics:
+        - Phone and chargers
+      Travel documents:
+        - Tickets and booking details
     to prepare:
       Gifts:
         - Buy presents
         - name: Wrap presents
           notes: Leave unwrapped if flying
+        - Arrange gift delivery or transport
       Home preparation:
         - Turn off Christmas lights
+        - Set heating and lights for time away
+        - Secure doors and windows
+        - Arrange pet care and mail collection
+      Travel documents:
+        - Check holiday opening hours and travel arrangements
   - id: tpl-electronics
     name: Travel electronics
     to pack:
@@ -174,7 +211,7 @@ templates:
   - id: tpl-hiking
     name: Hiking holiday
     to pack:
-      Clothing:
+      Sports gear:
         - Hiking boots
         - Hiking socks
         - Waterproof jacket
@@ -217,3 +254,169 @@ templates:
       Travel documents:
         - Check passport expiry
         - Check entry requirements
+  - id: tpl-international
+    name: International travel
+    to pack:
+      Travel documents:
+        - Passport
+        - Visa or entry authorization
+        - Boarding pass
+        - Travel insurance details
+        - Copies of passport and itinerary
+        - Emergency contact details
+      Toiletries:
+        - Prescription medicines
+        - Basic first aid kit
+      Electronics:
+        - Plug adapter
+    to prepare:
+      Travel documents:
+        - Check passport validity and entry requirements
+        - Confirm travel insurance coverage
+        - Check destination rules for medicines
+        - Leave itinerary and document copies with someone at home
+        - Check in for flights
+  - id: tpl-day-hike
+    name: Day hike
+    to pack:
+      Outdoor gear:
+        - Daypack
+        - Map or offline navigation
+        - Whistle
+        - Emergency blanket
+        - Headlamp
+        - First aid kit
+      Food and drink:
+        - Water bottle
+        - Trail snacks
+        - Extra food and water
+      Clothing:
+        - Hiking footwear
+        - Extra warm layer
+        - Rain jacket
+        - Sun hat
+        - Sunglasses
+      Toiletries:
+        - Sunscreen
+        - Blister care
+        - Insect repellent
+      Electronics:
+        - Charged phone
+    to prepare:
+      Travel documents:
+        - Check route and trail conditions
+        - Check weather forecast
+        - Share your itinerary with someone
+  - id: tpl-camping
+    name: Car camping
+    to pack:
+      Outdoor gear:
+        - Tent
+        - Groundsheet or tarp
+        - Sleeping bags
+        - Sleeping pads
+        - Pillows
+        - Camp stove
+        - Stove fuel
+        - Cookware and utensils
+        - Headlamps or lantern
+        - Rope or cord
+      Food and drink:
+        - Camping meals and snacks
+        - Drinking water
+        - Cooler and ice packs
+        - Dish soap and dish basin
+        - Garbage bags
+      Clothing:
+        - Warm layers
+        - Rain gear
+        - Camp shoes
+      Toiletries:
+        - First aid kit
+        - Sunscreen
+        - Insect repellent
+    to prepare:
+      Outdoor gear:
+        - Check campsite amenities and equipment requirements
+        - Check local fire rules
+        - Test the tent and inspect camping gear
+      Food and drink:
+        - Plan meals and pack food safely
+  - id: tpl-cycling
+    name: Cycling trip
+    to pack:
+      Sports gear:
+        - Bicycle
+        - Bicycle helmet
+        - Bike lock
+        - Front and rear bike lights
+        - Bike repair kit
+        - Spare tube or patch kit
+        - Bike pump
+        - Cycling multi-tool
+        - Bike bags or daypack
+        - Cycling shorts
+        - Cycling tops
+        - Cycling gloves
+        - Cycling socks
+        - Rain jacket
+        - Off-bike clothes
+      Food and drink:
+        - Water bottles
+        - Ride snacks
+      Electronics:
+        - Charged phone
+        - Cycling computer or GPS
+    to prepare:
+      Sports gear:
+        - Service bike and check tires and brakes
+        - Check bike transport and baggage requirements
+      Travel documents:
+        - Plan route and resupply stops
+  - id: tpl-golf
+    name: Golf trip
+    to pack:
+      Sports gear:
+        - Golf clubs and bag
+        - Golf shoes
+        - Golf balls
+        - Tees
+        - Golf gloves
+        - Ball markers and divot tool
+        - Golf towel
+        - Club travel cover
+        - Rangefinder or GPS device
+        - Golf outfits
+        - Rain jacket
+        - Sun hat or visor
+    to prepare:
+      Sports gear:
+        - Book tee times
+        - Check course dress code and local rules
+        - Clean clubs and check travel cover
+      Travel documents:
+        - Confirm course bookings and transport
+  - id: tpl-running
+    name: Running event
+    to pack:
+      Sports gear:
+        - Running shoes
+        - Race outfit
+        - Running socks
+        - Race bib and safety pins
+        - Running watch
+        - Anti-chafe balm
+      Food and drink:
+        - Water bottle
+        - Familiar race-day snacks
+      Clothing:
+        - Warm-up layer
+        - Post-run clothes
+    to prepare:
+      Sports gear:
+        - Confirm race registration and bib pickup
+        - Check event schedule and course details
+        - Charge running watch
+        - Check weather and plan race layers
+      Travel documents:
+        - Plan transport to the start and finish
