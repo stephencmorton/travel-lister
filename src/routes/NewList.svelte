@@ -3,6 +3,7 @@
     import ModeBar from '../components/ModeBar.svelte';
     import TemplateEditor from '../components/TemplateEditor.svelte';
     import { generateList, reuseSelection } from '../lib/generate';
+    import { ownTemplates, resolveAll, setTemplateFavorite } from '../lib/library';
     import type { Season, Selection } from '../lib/model';
     import type { Store } from '../lib/store.svelte';
 
@@ -17,9 +18,18 @@
     let returnDate = $state('');
     let selections = $state<Selection[]>(reused.selections);
     let editing    = $state<string | null>(null);
+    let view       = $state<'all' | 'mine' | 'favorites'>('all');
 
+    const views             = [{ value: 'all', label: 'All templates' }, { value: 'mine', label: 'My templates' }, { value: 'favorites', label: 'Favourites' }] as const;
+    const ownIds           = $derived(new Set(ownTemplates(store.libraryData).map((template) => template.id)));
+    const visibleTemplates = $derived(store.library.templates.filter((template) =>
+        view === 'all' || (view === 'mine' ? ownIds.has(template.id) : store.libraryData.favoriteTemplates.includes(template.id)),
+    ));
+
+    // hiding a template only removes it from view: one already ticked stays selected
+    const all    = $derived(resolveAll(store.libraryData));
     const chosen = $derived(selections.flatMap((selection) => {
-        const template = store.library.templates.find((t) => t.id === selection.templateId);
+        const template = all.templates.find((t) => t.id === selection.templateId);
         return template ? [{ ...selection, template }] : [];
     }));
 
@@ -35,7 +45,7 @@
 
     function generate(event: SubmitEvent) {
         event.preventDefault();
-        const list = generateList({ name: name.trim() || 'Packing list', departure, returnDate }, chosen, store.library);
+        const list = generateList({ name: name.trim() || 'Packing list', departure, returnDate }, chosen, all);
         store.addList(list);
         location.hash = `#/list/${list.id}`;
     }
@@ -67,11 +77,41 @@
         <div class="two-column">
             <fieldset>
                 <legend>Templates</legend>
-                {#each store.library.templates as template (template.id)}
+                <div class="template-filters">
+                    <div class="filter-options" role="group" aria-label="Template view">
+                        {#each views as option (option.value)}
+                            <button type="button" aria-pressed={view === option.value} onclick={() => (view = option.value)}>{option.label}</button>
+                        {/each}
+                    </div>
                     <label class="choice">
-                        <input type="checkbox" checked={selections.some((s) => s.templateId === template.id)} onchange={() => toggle(template.id)}>
-                        {template.name}
+                        <input
+                            type="checkbox"
+                            checked={store.libraryData.settings.hideDefaultTemplates ?? false}
+                            onchange={(e) => {
+                                const hideDefaultTemplates = e.currentTarget.checked;
+                                store.updateLibrary((data) => ({ ...data, settings: { ...data.settings, hideDefaultTemplates } }));
+                            }}
+                        >
+                        Hide unchanged default templates
                     </label>
+                </div>
+                {#each visibleTemplates as template (template.id)}
+                    <div class="choice">
+                        <label>
+                            <input type="checkbox" checked={selections.some((s) => s.templateId === template.id)} onchange={() => toggle(template.id)}>
+                            {template.name}
+                        </label>
+                        <button
+                            type="button"
+                            class="favorite-star"
+                            aria-pressed={store.libraryData.favoriteTemplates.includes(template.id)}
+                            aria-label="{store.libraryData.favoriteTemplates.includes(template.id) ? 'Unfavourite' : 'Favourite'} {template.name}"
+                            onclick={(event) => {
+                                event.preventDefault();
+                                store.updateLibrary((data) => setTemplateFavorite(data, template.id, !data.favoriteTemplates.includes(template.id)));
+                            }}
+                        ></button>
+                    </div>
                 {/each}
             </fieldset>
 

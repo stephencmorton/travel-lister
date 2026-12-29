@@ -83,6 +83,8 @@ const version: Check = (value) => {
 const libraryShape = record({
     templates:         collection(template),
     removedTemplates:  list(text),
+    // favoriteTemplates is absent from data saved before favourites were added
+    favoriteTemplates: (value, path) => value === undefined || list(text)(value, path),
     categories:        collection({ name: text }),
     removedCategories: list(text),
     categoryOrder:     list(text),
@@ -121,7 +123,8 @@ function checkLists(value: unknown): ListsData {
 }
 
 export function parseLibrary(source: string): LibraryData {
-    return checkLibrary(parseJson(source));
+    const library = checkLibrary(parseJson(source));
+    return { ...library, favoriteTemplates: library.favoriteTemplates ?? [] };
 }
 
 export function parseLists(source: string): ListsData {
@@ -138,5 +141,6 @@ export function parseBackup(source: string): { library: LibraryData; lists: List
         throw new Error('This file is not a Travel Lister backup.');
     }
     version(file.version, 'file');
-    return { library: checkLibrary(file.library), lists: checkLists(file.lists) };
+    const library = checkLibrary(file.library);
+    return { library: { ...library, favoriteTemplates: library.favoriteTemplates ?? [] }, lists: checkLists(file.lists) };
 }

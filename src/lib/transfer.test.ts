@@ -21,6 +21,12 @@ describe('export and import', () => {
         expect(parseLibrary(JSON.stringify({ ...library, settings })).settings).toEqual(settings);
     });
 
+    it('loads data and backups saved before templates could be favourited', () => {
+        const { favoriteTemplates, ...old } = library;
+        expect(parseLibrary(JSON.stringify(old)).favoriteTemplates).toEqual([]);
+        expect(parseBackup(exportBackup(old as typeof library, lists)).library.favoriteTemplates).toEqual([]);
+    });
+
     it.each([
         ['text',                                                  'not valid JSON'],
         ['null',                                                  'damaged'],

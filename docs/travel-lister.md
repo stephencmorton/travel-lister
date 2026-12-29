@@ -119,6 +119,8 @@ An item belongs to exactly one category.
 The application ships with default templates. The user's own templates and changes to the defaults are stored separately from them.
 
 The user can hide the default templates they have not changed. Changed defaults and the user's own templates remain.
+
+Templates can be favourited independently of their contents. Favourites are saved with the library data and can be filtered in template management and list creation. Those screens offer mutually exclusive All, My templates, and Favourites views, plus an independent option to hide unchanged defaults. Favourited defaults remain visible when unchanged defaults are hidden. New templates and copies are not favourites automatically; editing a favourited template keeps it favourited.
 Hidden templates still count as referencing their categories.
 
 ## 3. Generating a list
@@ -434,4 +436,3 @@ The initial version should prioritize:
 - Reliable local storage and data portability.
 
 Avoid introducing complexity solely to accommodate hypothetical future applications.
-    

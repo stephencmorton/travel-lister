@@ -74,6 +74,7 @@ export interface LibraryData {
     version:           number;
     templates:         Template[];
     removedTemplates:  string[];
+    favoriteTemplates: string[];
     categories:        Category[];
     removedCategories: string[];
     categoryOrder:     string[];
@@ -90,6 +91,7 @@ export function emptyLibrary(): LibraryData {
         version:           DATA_VERSION,
         templates:         [],
         removedTemplates:  [],
+        favoriteTemplates: [],
         categories:        [],
         removedCategories: [],
         categoryOrder:     [],

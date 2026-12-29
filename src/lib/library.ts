@@ -13,7 +13,7 @@ export function resolveLibrary(data: LibraryData, defaults: Defaults = DEFAULTS)
     const defaultTemplates = new Set(defaults.templates.map((t) => t.id));
     const templates        = [
         ...defaults.templates
-            .filter((t) => !data.removedTemplates.includes(t.id) && (changedTemplates.has(t.id) || !data.settings.hideDefaultTemplates))
+            .filter((t) => !data.removedTemplates.includes(t.id) && (changedTemplates.has(t.id) || !data.settings.hideDefaultTemplates || data.favoriteTemplates.includes(t.id)))
             .map((t) => changedTemplates.get(t.id) ?? t),
         ...data.templates.filter((t) => !defaultTemplates.has(t.id)),
     ];
@@ -91,7 +91,13 @@ export function deleteTemplate(data: LibraryData, id: string, defaults: Defaults
         ...data,
         templates:        data.templates.filter((t) => t.id !== id),
         removedTemplates: isDefaultTemplate(id, defaults) ? [...data.removedTemplates, id] : data.removedTemplates,
+        favoriteTemplates: data.favoriteTemplates.filter((favorite) => favorite !== id),
     };
+}
+
+export function setTemplateFavorite(data: LibraryData, id: string, favorite: boolean): LibraryData {
+    const favorites = data.favoriteTemplates.filter((other) => other !== id);
+    return { ...data, favoriteTemplates: favorite ? [...favorites, id] : favorites };
 }
 
 function validCategoryName(library: Library, name: string, ownId: string | null): string {

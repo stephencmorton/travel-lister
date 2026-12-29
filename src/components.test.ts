@@ -79,7 +79,31 @@ describe('template editor', () => {
     });
 });
 
+describe('favourites', () => {
+    it('marks a template and filters the view to it', async () => {
+        show('#/templates');
+        await user.click(button('Favourite Ski holiday'));
+        await user.click(button('Favourites'));
+        expect(screen.getByRole('link', { name: 'Ski holiday' })).toBeTruthy();
+        expect(screen.queryByRole('link', { name: 'Week away' })).toBeNull();
+        expect(button('Unfavourite Ski holiday')).toBeTruthy();
+    });
+});
+
 describe('new list flow', () => {
+    it('keeps a ticked template when the defaults are then hidden', async () => {
+        show('#/new');
+        await user.type(screen.getByLabelText('List name'), 'Trip');
+        await user.click(checkbox('Ski holiday'));
+        await user.click(checkbox('Hide unchanged default templates'));
+        expect(screen.queryByRole('checkbox', { name: 'Ski holiday' })).toBeNull();
+        await user.click(button('Edit selected templates'));
+        expect(button('Make a copy')).toBeTruthy();
+        await user.click(button('Done editing'));
+        await user.click(button('Generate list'));
+        expect(store.lists[0].sources.map((source) => source.templateId)).toEqual(['tpl-ski']);
+    });
+
     it('combines templates in the order ticked, with seasons', async () => {
         show('#/new');
         await user.type(screen.getByLabelText('List name'), 'Alps');

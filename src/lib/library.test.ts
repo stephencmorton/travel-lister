@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULTS } from './defaults';
 import {
     clashingTemplates, createCategory, createTemplate, deleteCategory, deleteTemplate, duplicateTemplate, importTemplates, isDefaultTemplate,
-    ownTemplates, renameCategory, reorderCategories, resolveLibrary, saveTemplate,
+    ownTemplates, renameCategory, reorderCategories, resolveLibrary, saveTemplate, setTemplateFavorite,
 } from './library';
 import { emptyLibrary, newId, normalizeName } from './model';
 import { item, makeTemplate, testDefaults } from './test-helpers';
@@ -164,6 +164,24 @@ describe('templates files', () => {
         data     = importTemplates(data, exported(mine), 'keep', testDefaults);
         expect(data.removedCategories).toEqual([]);
         expect(named(data, 'Dog trip')[0].items[1].categoryId).toBe('c-wash');
+    });
+});
+
+describe('favourites', () => {
+    const twice = setTemplateFavorite(setTemplateFavorite(emptyLibrary(), 'a', true), 'a', true);
+
+    it('are recorded once, and can be removed', () => {
+        expect(twice.favoriteTemplates).toEqual(['a']);
+        expect(setTemplateFavorite(twice, 'a', false).favoriteTemplates).toEqual([]);
+    });
+
+    it('stay visible when unchanged defaults are hidden', () => {
+        const data = { ...twice, settings: { ...twice.settings, hideDefaultTemplates: true } };
+        expect(resolve(data).templates.map((t) => t.id)).toEqual(['a']);
+    });
+
+    it('are forgotten when the template is deleted', () => {
+        expect(deleteTemplate(twice, 'a', testDefaults).favoriteTemplates).toEqual([]);
     });
 });
 

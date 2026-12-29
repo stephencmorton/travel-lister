@@ -1,7 +1,7 @@
 <script lang="ts">
     import ConfirmDialog from '../components/ConfirmDialog.svelte';
     import { download, pickedFile } from '../files';
-    import { clashingTemplates, createTemplate, deleteTemplate, duplicateTemplate, importTemplates, isDefaultTemplate, ownTemplates, resolveAll } from '../lib/library';
+    import { clashingTemplates, createTemplate, deleteTemplate, duplicateTemplate, importTemplates, isDefaultTemplate, ownTemplates, resolveAll, setTemplateFavorite } from '../lib/library';
     import type { Template } from '../lib/model';
     import type { Store } from '../lib/store.svelte';
     import { parseTemplatesFile, templatesToYaml, type TemplatesFile } from '../lib/yaml';
@@ -13,6 +13,13 @@
     let clashing = $state<{ file: TemplatesFile; names: string[] } | null>(null);
     let message  = $state('');
     let error    = $state('');
+    let view     = $state<'all' | 'mine' | 'favorites'>('all');
+
+    const views   = [{ value: 'all', label: 'All templates' }, { value: 'mine', label: 'My templates' }, { value: 'favorites', label: 'Favourites' }] as const;
+    const ownIds  = $derived(new Set(ownTemplates(store.libraryData).map((template) => template.id)));
+    const visible = $derived(store.library.templates.filter((template) =>
+        view === 'all' || (view === 'mine' ? ownIds.has(template.id) : store.libraryData.favoriteTemplates.includes(template.id)),
+    ));
 
     function exportOwn() {
         download('my-templates', templatesToYaml(resolveAll(store.libraryData).categories, ownTemplates(store.libraryData)), 'yaml');
@@ -68,6 +75,14 @@
 <div class="actions">
     <button type="button" onclick={exportOwn}>Export my templates</button>
     <label class="button">Import templates<input type="file" accept=".yaml,.yml" class="visually-hidden" onchange={importFile}></label>
+</div>
+<fieldset class="template-filters">
+    <legend>Show templates</legend>
+    <div class="filter-options" role="group" aria-label="Template view">
+        {#each views as option (option.value)}
+            <button type="button" aria-pressed={view === option.value} onclick={() => (view = option.value)}>{option.label}</button>
+        {/each}
+    </div>
     <label class="choice">
         <input
             type="checkbox"
@@ -77,18 +92,25 @@
                 store.updateLibrary((data) => ({ ...data, settings: { ...data.settings, hideDefaultTemplates } }));
             }}
         >
-        Hide default templates I have not changed
+        Hide unchanged default templates
     </label>
-</div>
+</fieldset>
 {#if message}<p role="status">{message}</p>{/if}
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 <ul class="cards">
-    {#each store.library.templates as template (template.id)}
+    {#each visible as template (template.id)}
         <li>
             <div class="grow">
                 <a href="#/templates/{template.id}"><strong>{template.name}</strong></a>
                 <small>{template.items.length} items{#if status(template.id)}<span class="tag">{status(template.id)}</span>{/if}</small>
             </div>
+            <button
+                type="button"
+                class="favorite-star"
+                aria-pressed={store.libraryData.favoriteTemplates.includes(template.id)}
+                aria-label="{store.libraryData.favoriteTemplates.includes(template.id) ? 'Unfavourite' : 'Favourite'} {template.name}"
+                onclick={() => store.updateLibrary((data) => setTemplateFavorite(data, template.id, !data.favoriteTemplates.includes(template.id)))}
+            ></button>
             <button type="button" onclick={() => store.updateLibrary((data) => duplicateTemplate(data, template.id).data)}>Duplicate</button>
             <button type="button" class="danger" onclick={() => (deleting = template)}>Delete</button>
         </li>
