@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { Snippet } from 'svelte';
     import { groupItems, reorderTemplateCategories, usedCategories } from '../lib/generate';
-    import { duplicateTemplate, isDefaultTemplate, saveTemplate } from '../lib/library';
+    import { duplicateTemplate, isDefaultTemplate, resolveAll, saveTemplate } from '../lib/library';
     import { newId, reorderSubset, type Template } from '../lib/model';
     import type { Store } from '../lib/store.svelte';
     import ItemBoard from './ItemBoard.svelte';
@@ -9,8 +9,9 @@
 
     let { store, templateId, oncopy, actions }: { store: Store; templateId: string; oncopy: (id: string) => void; actions: Snippet } = $props();
 
-    const template   = $derived(store.library.templates.find((t) => t.id === templateId));
-    const categories = $derived(store.library.categories);
+    const library    = $derived(resolveAll(store.libraryData));
+    const template   = $derived(library.templates.find((t) => t.id === templateId));
+    const categories = $derived(library.categories);
     const used       = $derived(usedCategories(template?.items ?? [], categories));
     // a default that the user has not yet changed: offer to edit a copy instead
     const untouched  = $derived(isDefaultTemplate(templateId) && !store.libraryData.templates.some((t) => t.id === templateId));
@@ -42,6 +43,19 @@
         <div class="actions">
             <button type="button" onclick={() => (editOriginal = true)}>Edit the original</button>
             <button type="button" class="primary" onclick={copy}>Make a copy</button>
+        </div>
+        <div class="template-preview">
+            {#each groupItems(used, template.items) as group (group.id)}
+                <h2>{group.title}</h2>
+                {#each group.groups as { category, items } (category.id)}
+                    <h3>{category.name}</h3>
+                    <ul>
+                        {#each items as item (item.id)}
+                            <li>{item.name}{#if item.notes} <small>{item.notes}</small>{/if}{#if item.season} <small>({item.season})</small>{/if}</li>
+                        {/each}
+                    </ul>
+                {/each}
+            {/each}
         </div>
     </div>
 {:else}

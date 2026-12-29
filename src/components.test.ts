@@ -79,6 +79,14 @@ describe('template editor', () => {
     });
 });
 
+describe('default template preview', () => {
+    it('shows notes under the same headings as the editor', () => {
+        show('#/templates/tpl-ski');
+        expect(screen.getByRole('heading', { name: 'To prepare beforehand' })).toBeTruthy();
+        expect(screen.getByText('Wax and sharpen edges')).toBeTruthy();
+    });
+});
+
 describe('favourites', () => {
     it('marks a template and filters the view to it', async () => {
         show('#/templates');
