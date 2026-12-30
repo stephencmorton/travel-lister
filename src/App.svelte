@@ -88,7 +88,7 @@
             <a href="#/data" aria-current={page === 'data' ? 'page' : undefined}>Backup</a>
         </nav>
         {#if !installed && (installPrompt || iosInstall || chromiumInstall)}
-            <button type="button" class="install-app" onclick={install}>Install app</button>
+            <button type="button" class="install-app" onclick={install}>Install</button>
         {/if}
     </div>
     {#if installHelp}

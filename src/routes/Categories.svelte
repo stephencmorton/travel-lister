@@ -47,6 +47,7 @@
                 onchange={(e) => { if (!attempt((data) => renameCategory(data, category.id, e.currentTarget.value))) e.currentTarget.value = category.name; }}
             >
             <input
+                class="group"
                 aria-label="Group for {category.name}"
                 placeholder="Group"
                 value={category.group ?? ''}
@@ -59,7 +60,7 @@
 {/snippet}
 
 {#snippet usage(count: number)}
-    <small>{count} {count === 1 ? 'template' : 'templates'}</small>
+    <small class="usage">{count} {count === 1 ? 'template' : 'templates'}</small>
 {/snippet}
 
 {#if groups.length > 0}<h2>General</h2>{/if}

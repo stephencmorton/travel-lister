@@ -119,9 +119,9 @@ describe('install button', () => {
     it('goes away once the app is installed', async () => {
         show('#/');
         await fireEvent(window, new Event('beforeinstallprompt'));
-        expect(button('Install app')).toBeTruthy();
+        expect(button('Install')).toBeTruthy();
         await fireEvent(window, new Event('appinstalled'));
-        expect(screen.queryByRole('button', { name: 'Install app' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Install' })).toBeNull();
     });
 });
 
