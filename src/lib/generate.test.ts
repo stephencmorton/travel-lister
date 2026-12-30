@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-    addItem, addTemplate, clearChecks, generateList, groupList, removeItem, reorderItems, reorderListCategories, reorderTemplateCategories, reuseSelection,
-    updateItem, usedCategories,
+    addItem, addTemplate, clearChecks, generateList, groupList, pickerOrder, removeItem, reorderItems, reorderListCategories, reorderTemplateCategories,
+    reuseSelection, updateItem, usedCategories,
 } from './generate';
 import { deleteTemplate, renameCategory, resolveLibrary, saveTemplate } from './library';
 import { emptyLibrary, type PackingList, type Selection } from './model';
@@ -165,5 +165,24 @@ describe('reusing a template selection', () => {
         const list = make(pick('b', 'winter'));
         list.sources.push({ templateId: 'b', name: 'Template b', season: 'summer' });
         expect(reuseSelection(list, library).selections).toEqual([pick('b', 'winter')]);
+    });
+});
+
+describe('category groups', () => {
+    const categories = [
+        { id: 'a', name: 'Meat', group: 'Groceries' },
+        { id: 'b', name: 'Clothes' },
+        { id: 'c', name: 'Fruit', group: 'Groceries' },
+        { id: 'd', name: 'Gifts', group: 'Stuff' },
+    ];
+
+    it('offer general categories, then groups in use, then other groups, keeping order within each', () => {
+        expect(pickerOrder(categories, [categories[3]]).map((c) => c.name)).toEqual(['Clothes', 'Gifts', 'Meat', 'Fruit']);
+    });
+
+    it('are copied into a list, so the list keeps them', () => {
+        const grouped = { categories: [categories[0]], templates: [makeTemplate('t', [item('Ham', 'a')])] };
+        const list    = generateList(details, [pick('t')], grouped);
+        expect(list.categories[0]).toMatchObject({ name: 'Meat', group: 'Groceries' });
     });
 });

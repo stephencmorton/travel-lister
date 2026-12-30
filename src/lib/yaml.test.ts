@@ -76,7 +76,7 @@ describe('templates files', () => {
 
     it('round trip everything but ids', () => {
         const file = parseTemplatesFile(templatesToYaml(library.categories, templates));
-        expect(file.categories).toEqual(['Clothes', 'Washing', 'Home']);
+        expect(file.categories).toEqual([{ name: 'Clothes' }, { name: 'Washing' }, { name: 'Home' }]);
         expect(templateSignature(file.templates[0])).toBe(templateSignature(templates[0], library.categories));
     });
 
@@ -106,5 +106,23 @@ describe('templates files', () => {
 
     it('reject shipped defaults that name an unknown category', () => {
         expect(() => parseDefaults('travel-lister: defaults\ntemplates:\n  - id: t\n    name: T\n    to pack:\n      Nope: [a]')).toThrow('unknown category "Nope"');
+    });
+});
+
+describe('category groups in files', () => {
+    const groceries = { id: 'c-meat', name: 'Meat', group: 'Groceries' };
+    const clothes   = { id: 'c-clothes', name: 'Clothing' };
+
+    it('round trip, with groups written only where set', () => {
+        const source = templatesToYaml([groceries, clothes], []);
+        expect(source).toContain('- name: Meat\n    group: Groceries');
+        expect(parseTemplatesFile(source).categories).toEqual([{ name: 'Meat', group: 'Groceries' }, { name: 'Clothing' }]);
+    });
+
+    it.each([
+        ['a group that is not text', 'categories:\n  - name: Meat\n    group: [x]', 'categories[1].group'],
+        ['an unknown key', 'categories:\n  - name: Meat\n    colour: red', 'unknown entry "colour"'],
+    ])('rejects %s', (_, body, message) => {
+        expect(() => parseTemplatesFile(`travel-lister: templates\n${body}`)).toThrow(message);
     });
 });

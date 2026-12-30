@@ -79,6 +79,7 @@ Categories:
 - Can be created, renamed, reordered, and deleted.
 - Are used to organize items in both templates and generated lists.
 - Are flat (no hierarchy) in the initial version.
+- May belong to a named group (for example Groceries). Pickers list general categories first, then groups, and the Categories page shows each group under its name. Groups are optional and are not shipped.
 
 Renaming a category updates its name wherever it is referenced in templates.
 

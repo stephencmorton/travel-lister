@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULTS } from './defaults';
 import {
     clashingTemplates, createCategory, createTemplate, deleteCategory, deleteTemplate, duplicateTemplate, importTemplates, isDefaultTemplate,
-    ownTemplates, renameCategory, reorderCategories, resolveLibrary, saveTemplate, setTemplateFavorite,
+    ownTemplates, renameCategory, reorderCategories, resolveLibrary, saveTemplate, setCategoryGroup, setTemplateFavorite,
 } from './library';
 import { emptyLibrary, newId, normalizeName } from './model';
 import { item, makeTemplate, testDefaults } from './test-helpers';
@@ -201,5 +201,28 @@ describe('shipped defaults', () => {
         expect(items.filter((i) => !categoryIds.has(i.categoryId))).toEqual([]);
         expect(isDefaultTemplate('tpl-ski')).toBe(true);
         expect(isDefaultTemplate(newId())).toBe(false);
+    });
+});
+
+describe('category groups', () => {
+    it('are set, trimmed and cleared', () => {
+        const grouped = setCategoryGroup(emptyLibrary(), 'c-wash', '  Groceries ', testDefaults);
+        expect(resolve(grouped).categories.find((c) => c.id === 'c-wash')).toEqual({ id: 'c-wash', name: 'Washing', group: 'Groceries' });
+        const cleared = setCategoryGroup(grouped, 'c-wash', ' ', testDefaults);
+        expect(resolve(cleared).categories.find((c) => c.id === 'c-wash')!.group).toBeUndefined();
+    });
+
+    it('survive renaming', () => {
+        const grouped = setCategoryGroup(emptyLibrary(), 'c-wash', 'Groceries', testDefaults);
+        const renamed = renameCategory(grouped, 'c-wash', 'Laundry', testDefaults);
+        expect(resolve(renamed).categories.find((c) => c.id === 'c-wash')).toMatchObject({ name: 'Laundry', group: 'Groceries' });
+    });
+
+    it('are given to categories an import creates, but not to existing ones', () => {
+        const file   = { categories: [{ name: 'Meat', group: 'Groceries' }, { name: 'Clothes', group: 'Groceries' }], templates: [] };
+        const found  = (data: ReturnType<typeof emptyLibrary>, name: string) => resolve(data).categories.find((c) => c.name === name);
+        const result = importTemplates(emptyLibrary(), file, 'keep', testDefaults);
+        expect(found(result, 'Meat')!.group).toBe('Groceries');
+        expect(found(result, 'Clothes')!.group).toBeUndefined();
     });
 });

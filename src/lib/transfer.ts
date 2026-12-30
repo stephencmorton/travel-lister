@@ -14,6 +14,8 @@ const text: Check = (value, path) => {
     }
 };
 
+const optionalText: Check = (value, path) => value === undefined || text(value, path);
+
 const flag: Check = (value, path) => {
     if (typeof value !== 'boolean') {
         fail(path);
@@ -61,7 +63,7 @@ const packingShape = record({
     departure:  text,
     returnDate: text,
     sources:    list(record({ templateId: text, name: text, season })),
-    categories: collection({ name: text, sourceId: (value, path) => value === null || text(value, path) }),
+    categories: collection({ name: text, sourceId: (value, path) => value === null || text(value, path), group: optionalText }),
     items:      collection({ name: text, categoryId: text, section, notes: text, checked: flag }),
     exclusions: list(text),
 });
@@ -85,7 +87,7 @@ const libraryShape = record({
     removedTemplates:  list(text),
     // favoriteTemplates is absent from data saved before favourites were added
     favoriteTemplates: (value, path) => value === undefined || list(text)(value, path),
-    categories:        collection({ name: text }),
+    categories:        collection({ name: text, group: optionalText }),
     removedCategories: list(text),
     categoryOrder:     list(text),
     // hideDefaultTemplates is absent from data saved by the first version

@@ -9,8 +9,9 @@ export type Section = (typeof SECTIONS)[number]['id'];
 export type Season  = 'summer' | 'winter';
 
 export interface Category {
-    id:   string;
-    name: string;
+    id:    string;
+    name:  string;
+    group?: string;
 }
 
 export interface TemplateItem {

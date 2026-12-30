@@ -24,7 +24,7 @@
 - Existing generated lists are snapshots. Changes to templates or categories must not silently alter lists already created.
 - Keep imports backward compatible where possible. Validate malformed or unknown data rather than silently dropping it.
 - Keep YAML import/export round trips covered by tests when changing its format.
-- Template category scoping is a requested product direction, not yet implemented (categories are global);
+- Category groups (an optional `group` on a category) organise pickers. Template category scoping is still a requested product direction, not yet implemented;
   preserve existing saved data and list snapshot behavior when implementing it.
 
 ## UI and printing

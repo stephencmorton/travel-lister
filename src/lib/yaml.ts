@@ -10,8 +10,14 @@ export interface FileTemplate {
     items: FileItem[];
 }
 
+/** A category as written in a file: its name, and optionally the group it belongs to. */
+export interface FileCategory {
+    name:   string;
+    group?: string;
+}
+
 export interface TemplatesFile {
-    categories: string[];
+    categories: FileCategory[];
     templates:  FileTemplate[];
 }
 
@@ -58,7 +64,8 @@ export function templateSignature(template: Template | FileTemplate, categories:
 
 export function templatesToYaml(categories: Category[], templates: Template[]): string {
     const named = templates.map((t) => ({ name: t.name, items: t.items.map((item) => ({ ...item, category: categories.find((c) => c.id === item.categoryId)!.name })) }));
-    return write({ [KIND_KEY]: 'templates', categories: categories.map((c) => c.name), templates: named.map(templateDocument) });
+    const written = categories.map((c) => (c.group ? { name: c.name, group: c.group } : c.name));
+    return write({ [KIND_KEY]: 'templates', categories: written, templates: named.map(templateDocument) });
 }
 
 function fail(path: string, problem: string): never {
@@ -147,10 +154,16 @@ function readTemplate(value: unknown, path: string, allowed: string[] = []) {
     return { id: template.id, name: asText(template.name, `${path}.name`), items };
 }
 
+function readCategory(value: unknown, path: string): FileCategory {
+    const fields = typeof value === 'string' ? { name: value } : asMap(value, path, ['name', 'group']);
+    const group  = fields.group === undefined || fields.group === '' ? {} : { group: asText(fields.group, `${path}.group`) };
+    return { name: asText(fields.name, path), ...group };
+}
+
 export function parseTemplatesFile(source: string): TemplatesFile {
     const file = read(source, 'templates', ['categories', 'templates']);
     return {
-        categories: asList(file.categories, 'categories').map((name, i) => asText(name, `categories[${i + 1}]`)),
+        categories: asList(file.categories, 'categories').map((value, i) => readCategory(value, `categories[${i + 1}]`)),
         templates:  asList(file.templates, 'templates').map((value, i) => {
             const { name, items } = readTemplate(value, `templates[${i + 1}]`);
             return { name, items };
@@ -219,11 +232,10 @@ export function parseListFile(source: string, library: Library): PackingList {
             }
         });
     }
-    const categories: ListCategory[] = order.map((name) => ({
-        id:       newId(),
-        name,
-        sourceId: library.categories.find((c) => normalizeName(c.name) === normalizeName(name))?.id ?? null,
-    }));
+    const categories: ListCategory[] = order.map((name) => {
+        const shared = library.categories.find((c) => normalizeName(c.name) === normalizeName(name));
+        return { id: newId(), name, sourceId: shared?.id ?? null, ...(shared?.group && { group: shared.group }) };
+    });
 
     return {
         id:         newId(),

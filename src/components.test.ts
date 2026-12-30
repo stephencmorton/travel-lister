@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import App from './App.svelte';
 import { generateList } from './lib/generate';
+import { setCategoryGroup } from './lib/library';
 import { LISTS_KEY, Store } from './lib/store.svelte';
 import { MemoryStorage } from './lib/test-helpers';
 
@@ -95,6 +96,22 @@ describe('favourites', () => {
         expect(screen.getByRole('link', { name: 'Ski holiday' })).toBeTruthy();
         expect(screen.queryByRole('link', { name: 'Week away' })).toBeNull();
         expect(button('Unfavourite Ski holiday')).toBeTruthy();
+    });
+});
+
+describe('category groups', () => {
+    it('are set on the categories page and offered as a group in the template editor', async () => {
+        show('#/categories');
+        fireEvent.change(screen.getByLabelText('Group for Clothing'), { target: { value: 'Wardrobe' } });
+        expect(store.libraryData.categories.find((c) => c.name === 'Clothing')?.group).toBe('Wardrobe');
+        expect(screen.getByRole('heading', { name: 'Wardrobe' })).toBeTruthy();
+    });
+
+    it('appear as option groups in the item editor, after general categories', async () => {
+        store.updateLibrary((data) => setCategoryGroup(data, 'cat-food', 'Groceries', undefined));
+        show('#/templates/tpl-ski');
+        await user.click(button('Edit the original'));
+        expect(screen.getByRole('group', { name: 'Groceries' })).toBeTruthy();
     });
 });
 

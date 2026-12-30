@@ -100,6 +100,16 @@ export function setTemplateFavorite(data: LibraryData, id: string, favorite: boo
     return { ...data, favoriteTemplates: favorite ? [...favorites, id] : favorites };
 }
 
+/** Puts a category in a named group (such as Groceries), or in no group when the name is blank. */
+export function setCategoryGroup(data: LibraryData, id: string, group: string, defaults: Defaults = DEFAULTS): LibraryData {
+    const existing = resolveLibrary(data, defaults).categories.find((c) => c.id === id);
+    if (!existing) {
+        throw new Error('That category no longer exists.');
+    }
+    const category = { ...existing, group: group.trim() || undefined };
+    return { ...data, categories: [...data.categories.filter((c) => c.id !== id), category] };
+}
+
 function validCategoryName(library: Library, name: string, ownId: string | null): string {
     const trimmed = name.trim();
     if (!trimmed) {
@@ -122,7 +132,8 @@ export function createCategory(data: LibraryData, name: string, defaults: Defaul
 }
 
 export function renameCategory(data: LibraryData, id: string, name: string, defaults: Defaults = DEFAULTS): LibraryData {
-    const category = { id, name: validCategoryName(resolveLibrary(data, defaults), name, id) };
+    const library  = resolveLibrary(data, defaults);
+    const category = { ...library.categories.find((c) => c.id === id), id, name: validCategoryName(library, name, id) };
     return { ...data, categories: [...data.categories.filter((c) => c.id !== id), category] };
 }
 
@@ -174,20 +185,20 @@ export function importTemplates(data: LibraryData, file: TemplatesFile, onClash:
     const ids     = new Map(library.categories.map((c) => [normalizeName(c.name), c.id]));
     let   result  = data;
 
-    const categoryId = (name: string): string => {
+    const categoryId = (name: string, group?: string): string => {
         const key = normalizeName(name);
         if (!ids.has(key)) {
             const deleted = defaults.categories.find((c) => result.removedCategories.includes(c.id) && normalizeName(c.name) === key);
             const id      = deleted?.id ?? newId();
             result        = deleted
                 ? { ...result, removedCategories: result.removedCategories.filter((other) => other !== id) }
-                : { ...result, categories: [...result.categories, { id, name }] };
+                : { ...result, categories: [...result.categories, { id, name, ...(group && { group }) }] };
             ids.set(key, id);
         }
         return ids.get(key)!;
     };
 
-    const ordered = [...new Set(file.categories.map(categoryId))];
+    const ordered = [...new Set(file.categories.map((c) => categoryId(c.name, c.group)))];
     for (const { incoming, existing, identical } of matchTemplates(library, file)) {
         if (identical) {
             continue;

@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { SectionGroup } from '../lib/generate';
+    import { pickerOrder, type SectionGroup } from '../lib/generate';
     import { SECTIONS, type Category, type Season, type Section } from '../lib/model';
     import SortableList from './SortableList.svelte';
 
@@ -48,7 +48,17 @@
     // the item to give focus back to when its editor is closed from the keyboard or the Done button
     let returnTo    = '';
 
-    const chosen = $derived(categories.find((c) => c.id === categoryId) ?? categories[0]);
+    const offered      = $derived(pickerOrder(categories, used));
+    const chosen       = $derived(offered.find((c) => c.id === categoryId) ?? offered[0]);
+    const optionGroups = $derived(offered.reduce<{ label: string; items: Category[] }[]>((all, category) => {
+        const label = category.group ?? '';
+        if (all.at(-1)?.label === label) {
+            all.at(-1)!.items.push(category);
+        } else {
+            all.push({ label, items: [category] });
+        }
+        return all;
+    }, []));
 
     const focus   = (node: HTMLElement) => node.focus();
     const refocus = (id: string) => (node: HTMLElement) => {
@@ -99,6 +109,22 @@
     }
 </script>
 
+{#snippet categoryOptions()}
+    {#each optionGroups as { label, items }}
+        {#if label}
+            <optgroup {label}>
+                {#each items as option (option.id)}
+                    <option value={option.id}>{option.name}</option>
+                {/each}
+            </optgroup>
+        {:else}
+            {#each items as option (option.id)}
+                <option value={option.id}>{option.name}</option>
+            {/each}
+        {/if}
+    {/each}
+{/snippet}
+
 {#if used.length > 1}
     <details class="panel">
         <summary>Reorder categories</summary>
@@ -128,9 +154,7 @@
                                     onchange={(e) => onchange(item.id, { notes: e.currentTarget.value.trim() })}
                                 >
                                 <select aria-label="Category for {item.name}" value={item.categoryId} onchange={(e) => onchange(item.id, { categoryId: e.currentTarget.value })}>
-                                    {#each categories as option (option.id)}
-                                        <option value={option.id}>{option.name}</option>
-                                    {/each}
+                                    {@render categoryOptions()}
                                 </select>
                                 <select
                                     aria-label="Section for {item.name}" value={item.section}
@@ -195,9 +219,7 @@
         <input class="grow" aria-label="New item name" placeholder="New item (Enter to add)" bind:value={name}>
         <input class="grow" aria-label="New item notes" placeholder="Notes" bind:value={notes}>
         <select aria-label="New item category" value={chosen.id} onchange={(e) => (categoryId = e.currentTarget.value)}>
-            {#each categories as option (option.id)}
-                <option value={option.id}>{option.name}</option>
-            {/each}
+            {@render categoryOptions()}
         </select>
         <select aria-label="New item section" bind:value={section}>
             {#each SECTIONS as option (option.id)}

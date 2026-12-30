@@ -21,6 +21,12 @@ describe('export and import', () => {
         expect(parseLibrary(JSON.stringify({ ...library, settings })).settings).toEqual(settings);
     });
 
+    it('keep category groups in a backup, and reject a group that is not text', () => {
+        const grouped = { ...library, categories: [{ id: 'c-meat', name: 'Meat', group: 'Groceries' }] };
+        expect(parseBackup(exportBackup(grouped, lists)).library).toEqual(grouped);
+        expect(() => parseBackup(exportBackup(grouped, lists).replace('"group": "Groceries"', '"group": 5'))).toThrow('damaged');
+    });
+
     it('loads data and backups saved before templates could be favourited', () => {
         const { favoriteTemplates, ...old } = library;
         expect(parseLibrary(JSON.stringify(old)).favoriteTemplates).toEqual([]);

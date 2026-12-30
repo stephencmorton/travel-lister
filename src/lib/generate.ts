@@ -23,7 +23,7 @@ export function ensureListCategory(list: PackingList, category: Category): { lis
     if (match) {
         return { list, id: match.id };
     }
-    const added = { id: newId(), name: category.name, sourceId: category.id };
+    const added = { id: newId(), name: category.name, sourceId: category.id, ...(category.group && { group: category.group }) };
     return { list: { ...list, categories: [...list.categories, added] }, id: added.id };
 }
 
@@ -130,6 +130,13 @@ export function groupList(list: PackingList, completedToBottom = false): Section
         sections.forEach((section) => section.groups.forEach((group) => group.items.sort((a, b) => Number(a.checked) - Number(b.checked))));
     }
     return sections;
+}
+
+/** Categories in the order a picker offers them: general ones, then groups in use, then other groups. */
+export function pickerOrder<C extends Category>(categories: C[], used: Category[]): C[] {
+    const inUse = new Set(used.map((c) => c.group));
+    const rank  = (c: Category) => (!c.group ? 0 : inUse.has(c.group) ? 1 : 2);
+    return [...categories].sort((a, b) => rank(a) - rank(b) || (a.group ?? '').localeCompare(b.group ?? ''));
 }
 
 /** A template's categories in the order first used, which is the order a generated list gets. */
