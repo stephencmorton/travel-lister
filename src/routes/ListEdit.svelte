@@ -16,7 +16,7 @@
 
     const list     = $derived(store.lists.find((l) => l.id === id));
     const used     = $derived(list ? list.categories.filter((c) => list.items.some((item) => item.categoryId === c.id)) : []);
-    const unlisted = $derived(store.library.categories.filter((c) => !list?.categories.some((own) => own.sourceId === c.id || normalizeName(own.name) === normalizeName(c.name))));
+    const unlisted = $derived(store.library.categories.filter((c) => !c.onlyWhenUsed && !list?.categories.some((own) => own.sourceId === c.id || normalizeName(own.name) === normalizeName(c.name))));
     const choices  = $derived([...(list?.categories ?? []), ...unlisted.map((c) => ({ id: SHARED + c.id, name: c.name, group: c.group }))]);
 
     let templateId = $state('');

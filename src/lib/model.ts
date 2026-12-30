@@ -9,9 +9,11 @@ export type Section = (typeof SECTIONS)[number]['id'];
 export type Season  = 'summer' | 'winter';
 
 export interface Category {
-    id:    string;
-    name:  string;
-    group?: string;
+    id:           string;
+    name:         string;
+    group?:       string;
+    /** Offered in pickers only by templates or lists that use it. Absent means always offered. */
+    onlyWhenUsed?: boolean;
 }
 
 export interface TemplateItem {

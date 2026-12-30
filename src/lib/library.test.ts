@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULTS } from './defaults';
 import {
     clashingTemplates, createCategory, createTemplate, deleteCategory, deleteTemplate, duplicateTemplate, importTemplates, isDefaultTemplate,
-    ownTemplates, renameCategory, reorderCategories, resolveLibrary, saveTemplate, setCategoryGroup, setTemplateFavorite,
+    ownTemplates, renameCategory, reorderCategories, resolveLibrary, saveTemplate, setCategoryGroup, setCategoryOnlyWhenUsed, setTemplateFavorite,
 } from './library';
 import { emptyLibrary, newId, normalizeName } from './model';
 import { item, makeTemplate, testDefaults } from './test-helpers';
@@ -182,6 +182,22 @@ describe('favourites', () => {
 
     it('are forgotten when the template is deleted', () => {
         expect(deleteTemplate(twice, 'a', testDefaults).favoriteTemplates).toEqual([]);
+    });
+});
+
+describe('only-when-used categories', () => {
+    const imported = importTemplates(emptyLibrary(), { categories: [{ name: 'Meat' }], templates: [] }, 'keep', testDefaults);
+
+    it('are set by an import for new categories, and can be switched back on', () => {
+        const meat = resolve(imported).categories.find((c) => c.name === 'Meat')!;
+        expect(meat.onlyWhenUsed).toBe(true);
+        const shown = setCategoryOnlyWhenUsed(imported, meat.id, false, testDefaults);
+        expect(resolve(shown).categories.find((c) => c.name === 'Meat')!.onlyWhenUsed).toBeUndefined();
+    });
+
+    it('are not set on categories that already existed', () => {
+        const kept = importTemplates(emptyLibrary(), { categories: [{ name: 'Clothes' }], templates: [] }, 'keep', testDefaults);
+        expect(resolve(kept).categories.find((c) => c.name === 'Clothes')!.onlyWhenUsed).toBeUndefined();
     });
 });
 

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import App from './App.svelte';
 import { generateList } from './lib/generate';
-import { setCategoryGroup } from './lib/library';
+import { setCategoryGroup, setCategoryOnlyWhenUsed } from './lib/library';
 import { LISTS_KEY, Store } from './lib/store.svelte';
 import { MemoryStorage } from './lib/test-helpers';
 
@@ -112,6 +112,36 @@ describe('category groups', () => {
         show('#/templates/tpl-ski');
         await user.click(button('Edit the original'));
         expect(screen.getByRole('group', { name: 'Groceries' })).toBeTruthy();
+    });
+});
+
+describe('only-when-used categories', () => {
+    beforeEach(() => store.updateLibrary((data) => setCategoryOnlyWhenUsed(data, 'cat-food', true, undefined)));
+
+    it('are left out of a template picker unless the template uses them', async () => {
+        show('#/templates/tpl-ski');
+        await user.click(button('Edit the original'));
+        expect(screen.queryByRole('option', { name: 'Food and drink' })).toBeNull();
+        expect(screen.getByRole('option', { name: 'Clothing' })).toBeTruthy();
+    });
+
+    it('are offered by a template that uses them', async () => {
+        show('#/templates/tpl-day-hike');
+        await user.click(button('Edit the original'));
+        expect(screen.getByRole('option', { name: 'Food and drink' })).toBeTruthy();
+    });
+
+    it('are left out of a list picker unless the list uses them', () => {
+        const list = addList();
+        show(`#/list/${list.id}`);
+        expect(screen.queryByRole('option', { name: 'Food and drink' })).toBeNull();
+        expect(screen.getByRole('option', { name: 'Clothing' })).toBeTruthy();
+    });
+
+    it('can be switched on and off on the categories page', async () => {
+        show('#/categories');
+        await user.click(checkbox('Only when used: Clothing'));
+        expect(store.libraryData.categories.find((c) => c.id === 'cat-clothing')?.onlyWhenUsed).toBe(true);
     });
 });
 

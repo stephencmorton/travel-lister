@@ -131,6 +131,7 @@ body        { margin: 0; }
     main > ul.sortable button    { font-size: 0.87rem; min-height: 2rem; box-shadow: none; }
     main > ul.sortable input.group { flex: none; width: 9rem; }
     main > ul.sortable .usage    { flex: none; width: 6.5rem; text-align: right; }
+    main > ul.sortable .only-when-used { flex: none; display: flex; align-items: center; gap: 0.35rem; font-size: 0.8rem; color: var(--muted); }
     .handle                      { cursor: grab; color: #94a3b8; padding: 0 0.2rem; letter-spacing: -0.2em; }
 
     .mode-bar                    { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin: 0 0 1.25rem;

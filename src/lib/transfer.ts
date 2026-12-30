@@ -22,6 +22,8 @@ const flag: Check = (value, path) => {
     }
 };
 
+const optionalFlag: Check = (value, path) => value === undefined || flag(value, path);
+
 const oneOf = (...allowed: unknown[]): Check => (value, path) => {
     if (!allowed.includes(value)) {
         fail(path);
@@ -87,7 +89,7 @@ const libraryShape = record({
     removedTemplates:  list(text),
     // favoriteTemplates is absent from data saved before favourites were added
     favoriteTemplates: (value, path) => value === undefined || list(text)(value, path),
-    categories:        collection({ name: text, group: optionalText }),
+    categories:        collection({ name: text, group: optionalText, onlyWhenUsed: optionalFlag }),
     removedCategories: list(text),
     categoryOrder:     list(text),
     // hideDefaultTemplates is absent from data saved by the first version

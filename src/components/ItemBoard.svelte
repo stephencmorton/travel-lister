@@ -48,7 +48,8 @@
     // the item to give focus back to when its editor is closed from the keyboard or the Done button
     let returnTo    = '';
 
-    const offered      = $derived(pickerOrder(categories, used));
+    const usedIds      = $derived(new Set(used.map((c) => c.id)));
+    const offered      = $derived(pickerOrder(categories.filter((c) => !c.onlyWhenUsed || usedIds.has(c.id)), used));
     const chosen       = $derived(offered.find((c) => c.id === categoryId) ?? offered[0]);
     const optionGroups = $derived(offered.reduce<{ label: string; items: Category[] }[]>((all, category) => {
         const label = category.group ?? '';

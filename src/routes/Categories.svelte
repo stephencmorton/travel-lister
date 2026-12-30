@@ -1,6 +1,6 @@
 <script lang="ts">
     import SortableList from '../components/SortableList.svelte';
-    import { createCategory, deleteCategory, renameCategory, reorderCategories, resolveAll, setCategoryGroup, templatesUsingCategory } from '../lib/library';
+    import { createCategory, deleteCategory, renameCategory, reorderCategories, resolveAll, setCategoryGroup, setCategoryOnlyWhenUsed, templatesUsingCategory } from '../lib/library';
     import type { Category, LibraryData } from '../lib/model';
     import type { Store } from '../lib/store.svelte';
 
@@ -53,6 +53,15 @@
                 value={category.group ?? ''}
                 onchange={(e) => { if (!attempt((data) => setCategoryGroup(data, category.id, e.currentTarget.value))) e.currentTarget.value = category.group ?? ''; }}
             >
+            <label class="only-when-used">
+                <input
+                    type="checkbox"
+                    aria-label="Only when used: {category.name}"
+                    checked={category.onlyWhenUsed ?? false}
+                    onchange={(e) => { if (!attempt((data) => setCategoryOnlyWhenUsed(data, category.id, e.currentTarget.checked))) e.currentTarget.checked = !e.currentTarget.checked; }}
+                >
+                <small>Only when used</small>
+            </label>
             {@render usage(templatesUsingCategory(all, category.id).length)}
             <button type="button" class="danger" aria-label="Delete {category.name}" onclick={() => attempt((data) => deleteCategory(data, category.id))}>Delete</button>
         {/snippet}

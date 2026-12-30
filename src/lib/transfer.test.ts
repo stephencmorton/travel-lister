@@ -21,6 +21,12 @@ describe('export and import', () => {
         expect(parseLibrary(JSON.stringify({ ...library, settings })).settings).toEqual(settings);
     });
 
+    it('keep the only-when-used flag, and reject one that is not true or false', () => {
+        const flagged = { ...library, categories: [{ id: 'c-meat', name: 'Meat', onlyWhenUsed: true }] };
+        expect(parseBackup(exportBackup(flagged, lists)).library).toEqual(flagged);
+        expect(() => parseBackup(exportBackup(flagged, lists).replace('"onlyWhenUsed": true', '"onlyWhenUsed": "yes"'))).toThrow('damaged');
+    });
+
     it('keep category groups in a backup, and reject a group that is not text', () => {
         const grouped = { ...library, categories: [{ id: 'c-meat', name: 'Meat', group: 'Groceries' }] };
         expect(parseBackup(exportBackup(grouped, lists)).library).toEqual(grouped);

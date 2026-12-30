@@ -100,14 +100,23 @@ export function setTemplateFavorite(data: LibraryData, id: string, favorite: boo
     return { ...data, favoriteTemplates: favorite ? [...favorites, id] : favorites };
 }
 
-/** Puts a category in a named group (such as Groceries), or in no group when the name is blank. */
-export function setCategoryGroup(data: LibraryData, id: string, group: string, defaults: Defaults = DEFAULTS): LibraryData {
+/** Applies changes to one category, which must exist in the library. */
+function changeCategory(data: LibraryData, id: string, changes: Partial<Category>, defaults: Defaults): LibraryData {
     const existing = resolveLibrary(data, defaults).categories.find((c) => c.id === id);
     if (!existing) {
         throw new Error('That category no longer exists.');
     }
-    const category = { ...existing, group: group.trim() || undefined };
-    return { ...data, categories: [...data.categories.filter((c) => c.id !== id), category] };
+    return { ...data, categories: [...data.categories.filter((c) => c.id !== id), { ...existing, ...changes }] };
+}
+
+/** Puts a category in a named group (such as Groceries), or in no group when the name is blank. */
+export function setCategoryGroup(data: LibraryData, id: string, group: string, defaults: Defaults = DEFAULTS): LibraryData {
+    return changeCategory(data, id, { group: group.trim() || undefined }, defaults);
+}
+
+/** Offers a category in pickers only where the template or list already uses it. */
+export function setCategoryOnlyWhenUsed(data: LibraryData, id: string, onlyWhenUsed: boolean, defaults: Defaults = DEFAULTS): LibraryData {
+    return changeCategory(data, id, { onlyWhenUsed: onlyWhenUsed || undefined }, defaults);
 }
 
 function validCategoryName(library: Library, name: string, ownId: string | null): string {
@@ -192,7 +201,7 @@ export function importTemplates(data: LibraryData, file: TemplatesFile, onClash:
             const id      = deleted?.id ?? newId();
             result        = deleted
                 ? { ...result, removedCategories: result.removedCategories.filter((other) => other !== id) }
-                : { ...result, categories: [...result.categories, { id, name, ...(group && { group }) }] };
+                : { ...result, categories: [...result.categories, { id, name, ...(group && { group }), onlyWhenUsed: true }] };
             ids.set(key, id);
         }
         return ids.get(key)!;
