@@ -285,10 +285,11 @@ Generated lists can be used as interactive checklists.
 - Completion status works identically in both sections.
 - No automatic removal or movement between sections.
 
-Two display preferences are supported:
+Three display preferences are supported:
 
 1. Keep completed items in their original positions.
 2. Move completed items to the bottom of their category.
+3. Compact layout: packs the categories into three columns to reduce empty space. Categories may move between columns and read out of their original order, but the packing prefers to keep the original order. The printout is always compact.
 
 The user can:
 - Uncheck individual items.
@@ -302,7 +303,7 @@ Printing should use a packing-friendly layout rather than simply reproducing the
 
 Requirements:
 - Compact formatting to minimize paper.
-- Support for multiple columns.
+- Support for multiple columns, packed to reduce empty space as in the compact checklist.
 - Clear section and category headings.
 - Checkboxes beside items.
 - Include notes.

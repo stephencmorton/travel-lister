@@ -72,6 +72,8 @@ export interface PackingList extends ListDetails {
 export interface Settings {
     completedToBottom:     boolean;
     hideDefaultTemplates?: boolean;
+    /** Packs the checklist's categories into columns. Absent means off. */
+    compact?:              boolean;
 }
 
 /** The user's long-lived data: their own templates and categories plus changes to the shipped defaults. */

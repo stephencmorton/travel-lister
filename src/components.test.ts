@@ -145,6 +145,19 @@ describe('only-when-used categories', () => {
     });
 });
 
+describe('checklist layout', () => {
+    it('can be made compact, which packs the categories into columns', async () => {
+        const list = addList();
+        show(`#/list/${list.id}/check`);
+        expect(document.querySelector('.board.compact')).toBeNull();
+        await user.click(screen.getByLabelText('Compact layout'));
+        expect(store.libraryData.settings.compact).toBe(true);
+        const boards = [...document.querySelectorAll('.board.compact')];
+        expect(boards.length).toBeGreaterThan(0);
+        expect(boards.every((board) => board.children.length === 3)).toBe(true);
+    });
+});
+
 describe('install button', () => {
     it('goes away once the app is installed', async () => {
         show('#/');

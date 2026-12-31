@@ -29,6 +29,12 @@ describe('export and import', () => {
         expect(() => parseBackup(JSON.stringify(bad))).toThrow('damaged');
     });
 
+    it('keep the compact layout setting, and reject one that is not true or false', () => {
+        const compact = { ...library, settings: { ...library.settings, compact: true } };
+        expect(parseBackup(exportBackup(compact, lists)).library).toEqual(compact);
+        expect(() => parseBackup(exportBackup(compact, lists).replace('"compact": true', '"compact": "yes"'))).toThrow('damaged');
+    });
+
     it('keep the only-when-used flag, and reject one that is not true or false', () => {
         const flagged = { ...library, categories: [{ id: 'c-meat', name: 'Meat', onlyWhenUsed: true }] };
         expect(parseBackup(exportBackup(flagged, lists)).library).toEqual(flagged);

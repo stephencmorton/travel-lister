@@ -95,7 +95,7 @@ const libraryShape = record({
     removedCategories: list(text),
     categoryOrder:     list(text),
     // hideDefaultTemplates is absent from data saved by the first version
-    settings:          record({ completedToBottom: flag, hideDefaultTemplates: (value, path) => value === undefined || flag(value, path) }),
+    settings:          record({ completedToBottom: flag, hideDefaultTemplates: optionalFlag, compact: optionalFlag }),
 });
 
 const listsShape: Check = (value, path) => {
