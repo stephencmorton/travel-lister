@@ -168,6 +168,16 @@ describe('reusing a template selection', () => {
     });
 });
 
+describe('list season', () => {
+    it('is applied to every template, and summer-only items are left out', () => {
+        const winter = generateList({ name: 'Trip', departure: '', returnDate: '', season: 'winter' }, [pick('a'), pick('b')], library);
+        expect(winter.season).toBe('winter');
+        expect(winter.sources.map((s) => s.season)).toEqual(['winter', 'winter']);
+        expect(names(winter)).toContain('Scarf');
+        expect(names(winter)).not.toContain('Shorts');
+    });
+});
+
 describe('category groups', () => {
     const categories = [
         { id: 'a', name: 'Meat', group: 'Groceries' },

@@ -159,6 +159,7 @@ describe('new list flow', () => {
     it('keeps a ticked template when the defaults are then hidden', async () => {
         show('#/new');
         await user.type(screen.getByLabelText('List name'), 'Trip');
+        await user.selectOptions(screen.getByLabelText('Season'), 'summer');
         await user.click(checkbox('Ski holiday'));
         await user.click(checkbox('Hide unchanged default templates'));
         expect(screen.queryByRole('checkbox', { name: 'Ski holiday' })).toBeNull();
@@ -169,23 +170,34 @@ describe('new list flow', () => {
         expect(store.lists[0].sources.map((source) => source.templateId)).toEqual(['tpl-ski']);
     });
 
-    it('combines templates in the order ticked, with seasons', async () => {
+    it('combines templates in the order ticked, for a season chosen for the whole list', async () => {
         show('#/new');
         await user.type(screen.getByLabelText('List name'), 'Alps');
         await user.click(checkbox('Week away'));
         await user.click(checkbox('Ski holiday'));
-        await user.selectOptions(screen.getByLabelText('Season for Week away'), 'winter');
+        await user.selectOptions(screen.getByLabelText('Season'), 'winter');
         await user.click(button('Generate list'));
         const [list] = store.lists;
         expect(list.name).toBe('Alps');
-        expect(list.sources.map((s) => [s.templateId, s.season])).toEqual([['tpl-week', 'winter'], ['tpl-ski', null]]);
+        expect(list.season).toBe('winter');
+        expect(list.sources.map((s) => [s.templateId, s.season])).toEqual([['tpl-week', 'winter'], ['tpl-ski', 'winter']]);
         expect(list.items.map((i) => i.name)).toContain('Warm coat');
         expect(list.items.map((i) => i.name)).not.toContain('Swimsuit');
+    });
+
+    it('cannot generate a list until a season is chosen', async () => {
+        show('#/new');
+        await user.type(screen.getByLabelText('List name'), 'Alps');
+        await user.click(checkbox('Ski holiday'));
+        expect(button('Generate list').hasAttribute('disabled')).toBe(true);
+        await user.selectOptions(screen.getByLabelText('Season'), 'summer');
+        expect(button('Generate list').hasAttribute('disabled')).toBe(false);
     });
 
     it('lets templates be edited before generating', async () => {
         show('#/new');
         await user.type(screen.getByLabelText('List name'), 'Ski');
+        await user.selectOptions(screen.getByLabelText('Season'), 'summer');
         await user.click(checkbox('Ski holiday'));
         await user.click(button('Edit selected templates'));
         await user.click(button('Make a copy'));
@@ -206,6 +218,17 @@ describe('new list flow', () => {
 });
 
 describe('list editing', () => {
+    it('adds a template with the season the list was made for, without asking again', async () => {
+        const list = generateList({ name: 'Trip', departure: '', returnDate: '', season: 'winter' }, [], store.library);
+        store.addList(list);
+        show(`#/list/${list.id}`);
+        await user.click(screen.getByText('Add a template to this list'));
+        await user.selectOptions(screen.getByRole('combobox', { name: 'Template to add' }), 'tpl-ski');
+        expect(screen.queryByRole('combobox', { name: 'Season' })).toBeNull();
+        await user.click(button('Add to list'));
+        expect(store.lists[0].sources.at(-1)).toMatchObject({ templateId: 'tpl-ski', season: 'winter' });
+    });
+
     it('adds and removes items, moving one to a category the list did not have', async () => {
         const { id } = addList();
         show(`#/list/${id}`);

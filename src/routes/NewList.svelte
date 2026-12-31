@@ -16,6 +16,7 @@
     let name       = $state(source?.name ?? '');
     let departure  = $state('');
     let returnDate = $state('');
+    let season     = $state<Season | ''>(source?.season ?? '');
     let selections = $state<Selection[]>(reused.selections);
     let editing    = $state<string | null>(null);
     let view       = $state<'all' | 'mine' | 'favorites'>('all');
@@ -45,7 +46,10 @@
 
     function generate(event: SubmitEvent) {
         event.preventDefault();
-        const list = generateList({ name: name.trim() || 'Packing list', departure, returnDate }, chosen, all);
+        if (!season) {
+            return;
+        }
+        const list = generateList({ name: name.trim() || 'Packing list', departure, returnDate, season }, chosen, all);
         store.addList(list);
         location.hash = `#/list/${list.id}`;
     }
@@ -70,6 +74,14 @@
     <form onsubmit={generate}>
         <div class="fields">
             <label class="field">List name <input bind:value={name} required></label>
+            <label class="field">
+                Season
+                <select bind:value={season} required>
+                    <option value="" disabled>Choose</option>
+                    <option value="summer">Summer</option>
+                    <option value="winter">Winter</option>
+                </select>
+            </label>
             <label class="field">Departure (optional) <input type="date" bind:value={departure}></label>
             <label class="field">Return (optional) <input type="date" bind:value={returnDate} min={departure}></label>
         </div>
@@ -124,17 +136,6 @@
                     {#each chosen as entry (entry.templateId)}
                         <li>
                             {entry.template.name}
-                            {#if entry.template.items.some((item) => item.season)}
-                                <select
-                                    aria-label="Season for {entry.template.name}"
-                                    value={entry.season ?? ''}
-                                    onchange={(e) => replace(entry.templateId, { season: (e.currentTarget.value || null) as Season | null })}
-                                >
-                                    <option value="">Common items only</option>
-                                    <option value="summer">Summer</option>
-                                    <option value="winter">Winter</option>
-                                </select>
-                            {/if}
                         </li>
                     {/each}
                 </ol>
@@ -143,7 +144,7 @@
 
         <div class="actions">
             <button type="button" disabled={chosen.length === 0} onclick={() => (editing = chosen[0].templateId)}>Edit selected templates</button>
-            <button type="submit" class="primary" disabled={chosen.length === 0}>Generate list</button>
+            <button type="submit" class="primary" disabled={chosen.length === 0 || !season}>Generate list</button>
         </div>
     </form>
 {/if}

@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 async function createList(page: Page, name: string, templates: string[]) {
     await page.goto('./#/new');
     await page.getByLabel('List name').fill(name);
+    await page.getByLabel('Season').selectOption('summer');
     for (const template of templates) {
         await page.getByRole('checkbox', { name: template }).check();
     }
@@ -153,6 +154,7 @@ test('each new screen opens at the top', async ({ page }) => {
     };
     await page.goto('./#/new');
     await page.getByLabel('List name').fill('Alps');
+    await page.getByLabel('Season').selectOption('summer');
     await page.getByRole('checkbox', { name: 'Ski holiday' }).check();
     // these steps stay at the same address
     await scrollDown();

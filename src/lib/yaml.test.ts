@@ -109,6 +109,16 @@ describe('templates files', () => {
     });
 });
 
+describe('list season in files', () => {
+    it('round trips, and lists made before the season was set have none', () => {
+        const plain  = generateList({ name: 'Trip', departure: '', returnDate: '' }, [{ templateId: 'a', season: null }], library);
+        const seasonal = { ...plain, season: 'summer' as const };
+        expect(listToYaml(seasonal)).toContain('season: summer');
+        expect(parseListFile(listToYaml(seasonal), library).season).toBe('summer');
+        expect(parseListFile(listToYaml(plain), library).season).toBeUndefined();
+    });
+});
+
 describe('category groups in files', () => {
     const groceries = { id: 'c-meat', name: 'Meat', group: 'Groceries' };
     const clothes   = { id: 'c-clothes', name: 'Clothing' };

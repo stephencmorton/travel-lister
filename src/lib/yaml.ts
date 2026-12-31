@@ -197,6 +197,7 @@ export function listToYaml(list: PackingList): string {
     return write({
         [KIND_KEY]: 'list',
         name:       list.name,
+        ...(list.season && { season: list.season }),
         ...(list.departure && { departure: list.departure }),
         ...(list.returnDate && { return: list.returnDate }),
         ...(list.sources.length > 0 && { templates: list.sources.map(({ name, season }) => (season ? { name, season } : name)) }),
@@ -207,7 +208,7 @@ export function listToYaml(list: PackingList): string {
 
 /** Rebuilds a list from a file, matching template and category names against the library. */
 export function parseListFile(source: string, library: Library): PackingList {
-    const file    = read(source, 'list', ['name', 'departure', 'return', 'templates', 'removed', ...Object.values(SECTION_KEYS)]);
+    const file    = read(source, 'list', ['name', 'season', 'departure', 'return', 'templates', 'removed', ...Object.values(SECTION_KEYS)]);
     const entries = readSections(file, '', 'done');
     const date    = (key: 'departure' | 'return') => {
         const value = file[key] ?? '';
@@ -220,6 +221,8 @@ export function parseListFile(source: string, library: Library): PackingList {
     if (departure && returnDate && returnDate < departure) {
         fail('return', 'is before the departure');
     }
+
+    const listSeason = asSeason(file.season, 'season');
 
     // each section lists its categories in list order, so merge the two sequences into one that agrees with both
     const order: string[] = [];
@@ -240,6 +243,7 @@ export function parseListFile(source: string, library: Library): PackingList {
     return {
         id:         newId(),
         name:       asText(file.name, 'name'),
+        ...(listSeason && { season: listSeason }),
         departure,
         returnDate,
         sources:    asList(file.templates, 'templates').map((value, i) => {

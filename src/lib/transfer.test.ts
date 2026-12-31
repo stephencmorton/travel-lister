@@ -21,6 +21,14 @@ describe('export and import', () => {
         expect(parseLibrary(JSON.stringify({ ...library, settings })).settings).toEqual(settings);
     });
 
+    it('keep the season of a list, and reject one that is not summer or winter', () => {
+        const seasonal = { ...lists, lists: [{ ...list, season: 'winter' as const }] };
+        expect(parseBackup(exportBackup(library, seasonal)).lists).toEqual(seasonal);
+        const bad = JSON.parse(exportBackup(library, seasonal));
+        bad.lists.lists[0].season = 'spring';
+        expect(() => parseBackup(JSON.stringify(bad))).toThrow('damaged');
+    });
+
     it('keep the only-when-used flag, and reject one that is not true or false', () => {
         const flagged = { ...library, categories: [{ id: 'c-meat', name: 'Meat', onlyWhenUsed: true }] };
         expect(parseBackup(exportBackup(flagged, lists)).library).toEqual(flagged);

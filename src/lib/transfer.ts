@@ -57,6 +57,7 @@ const collection = (fields: Record<string, Check>): Check => (value, path) => {
 
 const section  = oneOf('pack', 'prepare');
 const season   = oneOf(null, 'summer', 'winter');
+const listSeason = (value: unknown, path: string) => value === undefined || oneOf('summer', 'winter')(value, path);
 const template = { name: text, items: collection({ name: text, categoryId: text, section, notes: text, season }) };
 
 const packingShape = record({
@@ -64,6 +65,7 @@ const packingShape = record({
     name:       text,
     departure:  text,
     returnDate: text,
+    season:     listSeason,
     sources:    list(record({ templateId: text, name: text, season })),
     categories: collection({ name: text, sourceId: (value, path) => value === null || text(value, path), group: optionalText }),
     items:      collection({ name: text, categoryId: text, section, notes: text, checked: flag }),

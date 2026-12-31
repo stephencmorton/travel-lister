@@ -76,7 +76,7 @@
 
     function importTemplate() {
         const before = list!.items.length;
-        update((current) => addTemplate(current, template!, season || null, store.library.categories));
+        update((current) => addTemplate(current, template!, current.season ?? (season || null), store.library.categories));
         added      = `Added ${list!.items.length - before} items from ${template!.name}.`;
         templateId = '';
         season     = '';
@@ -136,7 +136,7 @@
                         <option value={option.id} disabled={included}>{option.name}{included ? ' (already added)' : ''}</option>
                     {/each}
                 </select>
-                {#if template?.items.some((item) => item.season)}
+                {#if list.season === undefined && template?.items.some((item) => item.season)}
                     <select aria-label="Season" bind:value={season}>
                         <option value="">Common items only</option>
                         <option value="summer">Summer</option>

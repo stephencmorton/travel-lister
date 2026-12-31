@@ -55,9 +55,9 @@ A template may contain:
 - Summer-specific items.
 - Winter-specific items.
 
-When selecting a template for a new list, the user chooses Summer, Winter, or neither (common items only).
+The season is chosen once for the whole list, as Summer or Winter. It applies to every template in the list, and a list cannot be generated until it is chosen. Common items are always included.
 
-Only one variation can be active per template.
+Lists made before the season moved to list level keep the season of each template.
 
 More flexible variation mechanisms are outside the initial scope.
 
@@ -135,7 +135,7 @@ To create a new list:
 3. Optionally enter departure and return dates.
 4. Browse the template library.
 5. Select any number of templates, each at most once.
-6. Select applicable variations for each template.
+6. Choose the season for the list (Summer or Winter).
 7. Import the selected templates into the new list's working context.
 8. Offer the user the option to enter **template editing mode** to edit the selected templates.
 9. If the user accepts, allow them to edit the underlying reusable templates before completing list generation.

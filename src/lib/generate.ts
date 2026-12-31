@@ -56,7 +56,7 @@ export function generateList(details: ListDetails, selections: Selection[], libr
         if (!template) {
             throw new Error('A selected template no longer exists.');
         }
-        list = addTemplate(list, template, season, library.categories);
+        list = addTemplate(list, template, details.season ?? season, library.categories);
     }
     return list;
 }

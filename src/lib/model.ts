@@ -57,6 +57,8 @@ export interface ListDetails {
     name:       string;
     departure:  string;
     returnDate: string;
+    /** Chosen for the whole list. Lists made before this was set have none, and keep the season of each template. */
+    season?:    Season;
 }
 
 export interface PackingList extends ListDetails {
