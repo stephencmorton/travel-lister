@@ -80,6 +80,10 @@ describe('templates files', () => {
         expect(templateSignature(file.templates[0])).toBe(templateSignature(templates[0], library.categories));
     });
 
+    it('signatures use an empty category name when a stored category is missing', () => {
+        expect(templateSignature(makeTemplate('x', [item('Socks', 'missing')]))).toContain('Socks');
+    });
+
     it.each([
         ['key: [unclosed',                                                                  'not valid YAML'],
         ['just text',                                                                       'not a Travel Lister templates file'],
@@ -116,6 +120,19 @@ describe('list season in files', () => {
         expect(listToYaml(seasonal)).toContain('season: summer');
         expect(parseListFile(listToYaml(seasonal), library).season).toBe('summer');
         expect(parseListFile(listToYaml(plain), library).season).toBeUndefined();
+    });
+});
+
+describe('list dates and category groups in files', () => {
+    it('round trips a return date and a grouped shared category', () => {
+        const groupedLibrary = resolveLibrary(emptyLibrary(), {
+            ...testDefaults,
+            categories: [...testDefaults.categories, { id: 'c-food', name: 'Food', group: 'Groceries' }],
+        });
+        const parsed = parseListFile('travel-lister: list\nname: Trip\nreturn: 2027-02-10\nto pack:\n  Food: [Snacks]', groupedLibrary);
+        expect(parsed.returnDate).toBe('2027-02-10');
+        expect(parsed.categories[0]).toMatchObject({ name: 'Food', group: 'Groceries' });
+        expect(listToYaml(parsed)).toContain('return: 2027-02-10');
     });
 });
 

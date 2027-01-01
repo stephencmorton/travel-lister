@@ -36,7 +36,7 @@ describe('template editor', () => {
     it('asks before changing a default, and a copy leaves the default alone', async () => {
         show('#/templates/tpl-ski');
         await user.click(button('Make a copy'));
-        expect(store.library.templates.at(-1)!.name).toBe('Ski holiday (copy)');
+        expect(store.library.templates.find((t) => t.name === 'Ski holiday (copy)')).toBeDefined();
         expect(store.libraryData.templates.map((t) => t.id)).not.toContain('tpl-ski');
     });
 

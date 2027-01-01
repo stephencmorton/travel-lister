@@ -5,6 +5,7 @@
     import TemplateEditor from '../components/TemplateEditor.svelte';
     import { download } from '../files';
     import { addItem, addTemplate, ensureListCategory, groupList, removeItem, reorderItems, reorderListCategories, updateItem, type NewItem } from '../lib/generate';
+    import { isDefaultTemplate } from '../lib/library';
     import { normalizeName, type ListItem, type PackingList, type Season } from '../lib/model';
     import type { Store } from '../lib/store.svelte';
     import { listToYaml } from '../lib/yaml';
@@ -29,6 +30,13 @@
     let returnInput    = $state<HTMLInputElement>();
 
     const template = $derived(store.library.templates.find((t) => t.id === templateId));
+    const defaultTemplates = $derived(store.library.templates.filter((t) => isDefaultTemplate(t.id)));
+    const myTemplates = $derived(store.library.templates.filter((t) => !isDefaultTemplate(t.id)));
+
+    function templateLabel(id: string, name: string, included: boolean) {
+        const favorite = store.libraryData.favoriteTemplates.includes(id) ? '★ ' : '';
+        return `${favorite}${name}${included ? ' (already added)' : ''}`;
+    }
 
     function update(change: (current: PackingList) => PackingList) {
         store.updateList(id, change);
@@ -131,10 +139,22 @@
             <div class="actions">
                 <select aria-label="Template to add" bind:value={templateId}>
                     <option value="">Choose a template</option>
-                    {#each store.library.templates as option (option.id)}
-                        {const included = $derived(list.sources.some((s) => s.templateId === option.id))}
-                        <option value={option.id} disabled={included}>{option.name}{included ? ' (already added)' : ''}</option>
-                    {/each}
+                    {#if myTemplates.length}
+                        <optgroup label="My templates">
+                            {#each myTemplates as option (option.id)}
+                                {const included = $derived(list.sources.some((s) => s.templateId === option.id))}
+                                <option value={option.id} disabled={included}>{templateLabel(option.id, option.name, included)}</option>
+                            {/each}
+                        </optgroup>
+                    {/if}
+                    {#if defaultTemplates.length}
+                        <optgroup label="Default templates">
+                            {#each defaultTemplates as option (option.id)}
+                                {const included = $derived(list.sources.some((s) => s.templateId === option.id))}
+                                <option value={option.id} disabled={included}>{templateLabel(option.id, option.name, included)}</option>
+                            {/each}
+                        </optgroup>
+                    {/if}
                 </select>
                 {#if list.season === undefined && template?.items.some((item) => item.season)}
                     <select aria-label="Season" bind:value={season}>

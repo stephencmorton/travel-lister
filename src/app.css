@@ -105,9 +105,9 @@ body        { margin: 0; }
     .filter-options button       { min-height: 1.9rem; padding: 0.25rem 0.65rem; box-shadow: none; }
     .filter-options button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: #fff; }
     .template-filters .choice    { padding: 0; }
-    .favorite-star               { width: 2.2rem; min-width: 2.2rem; height: 2.2rem; padding: 0; border: 0; background: transparent; box-shadow: none; color: #64748b; font-size: 1.8rem; line-height: 1; }
+    .favorite-star               { width: 2.2rem; min-width: 2.2rem; height: 2.2rem; padding: 0; border: 0; background: transparent; box-shadow: none; color: #cbd5e1; font-size: 1.45rem; line-height: 1; }
     .favorite-star::before       { content: "\2606"; }
-    .favorite-star[aria-pressed='true'] { background: transparent; color: #eab308; }
+    .favorite-star[aria-pressed='true'] { background: transparent; color: #eab308; font-size: 1.8rem; }
     .favorite-star[aria-pressed='true']::before { content: "\2605"; }
     .favorite-star:hover:enabled { background: var(--hover); }
 

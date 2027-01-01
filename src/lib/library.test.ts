@@ -12,6 +12,13 @@ const resolve  = (data = emptyLibrary(), defaults = testDefaults) => resolveLibr
 const catNames = (data = emptyLibrary(), defaults = testDefaults) => resolve(data, defaults).categories.map((c) => c.name);
 
 describe('templates', () => {
+    it('updates a template without changing its neighbours', () => {
+        const first = makeTemplate('a', []);
+        const second = makeTemplate('b', []);
+        const data = { ...emptyLibrary(), templates: [first, second] };
+        expect(saveTemplate(data, { ...first, name: 'Renamed' }).templates).toEqual([{ ...first, name: 'Renamed' }, second]);
+    });
+
     it('are the shipped defaults until the user changes something, with nothing stored', () => {
         expect(resolve()).toEqual({ categories: testDefaults.categories, templates: testDefaults.templates });
     });
@@ -26,7 +33,7 @@ describe('templates', () => {
         expect(found.items[0].id).not.toBe('item-Hat');
         data = deleteTemplate(copy.data, created.id, testDefaults);
         expect(data.removedTemplates).toEqual([]);
-        expect(resolve(data).templates.map((t) => t.id)).toEqual(['a', 'b', copy.id]);
+        expect(resolve(data).templates.map((t) => t.id)).toEqual([copy.id, 'a', 'b']);
         expect(() => duplicateTemplate(data, created.id, testDefaults)).toThrow('no longer exists');
     });
 
@@ -204,7 +211,7 @@ describe('only-when-used categories', () => {
 describe('shipped defaults', () => {
     // stored user data refers to these ids, so they must never change
     it('keep their ids', () => {
-        expect(DEFAULTS.categories.map((c) => c.id)).toEqual(['clothing', 'toiletries', 'electronics', 'documents', 'entertainment', 'gifts', 'home', 'outdoor', 'food', 'sports'].map((n) => `cat-${n}`));
+        expect(DEFAULTS.categories.map((c) => c.id)).toEqual(['clothing', 'toiletries', 'electronics', 'documents', 'entertainment', 'gifts', 'home', 'outdoor', 'food', 'sports', 'planning'].map((n) => `cat-${n}`));
         expect(DEFAULTS.templates.map((t) => t.id)).toEqual(['weekend', 'week', 'ski', 'kids', 'christmas', 'electronics', 'hiking', 'caribbean', 'international', 'day-hike', 'camping', 'cycling', 'golf', 'running'].map((n) => `tpl-${n}`));
     });
 
@@ -221,6 +228,11 @@ describe('shipped defaults', () => {
 });
 
 describe('category groups', () => {
+    it('reject updates when a category no longer exists', () => {
+        expect(() => setCategoryGroup(emptyLibrary(), 'missing', 'Groceries', testDefaults)).toThrow('That category no longer exists.');
+        expect(() => setCategoryOnlyWhenUsed(emptyLibrary(), 'missing', true, testDefaults)).toThrow('That category no longer exists.');
+    });
+
     it('are set, trimmed and cleared', () => {
         const grouped = setCategoryGroup(emptyLibrary(), 'c-wash', '  Groceries ', testDefaults);
         expect(resolve(grouped).categories.find((c) => c.id === 'c-wash')).toEqual({ id: 'c-wash', name: 'Washing', group: 'Groceries' });

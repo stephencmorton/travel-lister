@@ -151,6 +151,10 @@ describe('template categories', () => {
         expect(usedCategories(items, library.categories).map((c) => c.id)).toEqual(['c-wash', 'c-clothes']);
         expect(reorderTemplateCategories(items, ['c-clothes', 'c-wash']).map((i) => i.name)).toEqual(['Socks', 'Soap', 'Sponge']);
     });
+
+    it('omits a category id that is not in the library', () => {
+        expect(usedCategories([item('Mystery', 'missing')], library.categories)).toEqual([]);
+    });
 });
 
 describe('reusing a template selection', () => {

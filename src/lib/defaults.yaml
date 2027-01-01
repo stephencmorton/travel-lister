@@ -22,6 +22,8 @@ categories:
     name: Food and drink
   - id: cat-sports
     name: Sports gear
+  - id: cat-planning
+    name: Planning
 templates:
   - id: tpl-weekend
     name: Weekend getaway

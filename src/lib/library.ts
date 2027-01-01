@@ -16,7 +16,7 @@ export function resolveLibrary(data: LibraryData, defaults: Defaults = DEFAULTS)
             .filter((t) => !data.removedTemplates.includes(t.id) && (changedTemplates.has(t.id) || !data.settings.hideDefaultTemplates || data.favoriteTemplates.includes(t.id)))
             .map((t) => changedTemplates.get(t.id) ?? t),
         ...data.templates.filter((t) => !defaultTemplates.has(t.id)),
-    ];
+    ].sort((a, b) => a.name.localeCompare(b.name));
 
     const changed    = new Map(data.categories.map((c) => [c.id, c]));
     const shipped    = new Set(defaults.categories.map((c) => c.id));
