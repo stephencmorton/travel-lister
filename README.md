@@ -28,6 +28,16 @@ Changing a list never changes its templates, and changing a template never chang
 - The star marks a favourite. The **Favourites** view shows only those.
 - **Hide unchanged default templates** hides the defaults you have not changed. Templates you have edited stay visible.
 - **Duplicate** copies a template. **Delete** removes it, after confirmation.
+
+**Including other templates**
+
+- A template can include other templates, so you do not repeat their items. Use **Included templates** at the top of the editor to add or remove them.
+- When a list is generated, the included items are added after the template's own items, and includes can include others in turn.
+- Deleting a template warns which templates include it. Those templates still generate, with the missing one left out and named in a warning.
+- Example: make a **Toiletries and medications** template with your toiletries and prescriptions. Then include it in **Week away**
+  and **Weekend away**. Those lists get the toiletries from one place, and you only update them once.
+- Example: if you always travel with your children, either tick **Travelling with kids** with your other templates each time, or
+  include it in a **Family trip** template that you tick instead.
 - **Export my templates** saves your own templates as a YAML file, and **Import templates** loads one. If a name matches a
   template you already have, you are asked whether to replace it or keep both.
 

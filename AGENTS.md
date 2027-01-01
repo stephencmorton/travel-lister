@@ -64,6 +64,7 @@ Rules to apply when analysing or planning a feature:
 
 - Run `npm run check` for Svelte and TypeScript diagnostics.
 - Run `npm test` for the Vitest suite, which enforces 90% coverage of `src/lib`.
+- Aim for 100% of lines and branches in `src/lib`, as the coverage report shows. Every new branch, including missing, empty, invalid and older-data cases, gets a test in the same change. If a branch cannot be reached, say why rather than leaving it silently uncovered.
 - Run `npm run test:e2e` for Playwright browser tests; the suite builds and starts a local preview server. Run `npx playwright install chromium` once first.
 - Run `npm run build` to verify the production/PWA build when changing app behavior or build configuration.
 - If a command cannot run because of the environment, report that clearly instead of treating it as a pass.

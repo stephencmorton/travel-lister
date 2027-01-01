@@ -25,10 +25,17 @@ export interface TemplateItem {
     season:     Season | null;
 }
 
+/** Another template whose items are included. The name is kept so that a missing one can still be named. */
+export interface TemplateInclude {
+    id:   string;
+    name: string;
+}
+
 export interface Template {
-    id:    string;
-    name:  string;
-    items: TemplateItem[];
+    id:        string;
+    name:      string;
+    items:     TemplateItem[];
+    includes?: TemplateInclude[];
 }
 
 export interface ListCategory extends Category {

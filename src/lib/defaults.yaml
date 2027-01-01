@@ -56,6 +56,8 @@ templates:
         - Take out rubbish
   - id: tpl-week
     name: Week away
+    include:
+      - Travel electronics
     to pack:
       Clothing:
         - 7 pairs of underwear
@@ -83,8 +85,6 @@ templates:
           season: summer
         - name: Lip balm
           season: winter
-      Electronics:
-        - Phone charger
       Travel documents:
         - Wallet
         - Travel insurance details

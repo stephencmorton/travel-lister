@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-    addItem, addTemplate, clearChecks, generateList, groupList, pickerOrder, removeItem, reorderItems, reorderListCategories, reorderTemplateCategories,
+    addItem, addTemplate, clearChecks, expandIncludes, generateList, groupList, pickerOrder, removeItem, reorderItems, reorderListCategories, reorderTemplateCategories,
     reuseSelection, updateItem, usedCategories,
 } from './generate';
 import { deleteTemplate, renameCategory, resolveLibrary, saveTemplate } from './library';
-import { emptyLibrary, type PackingList, type Selection } from './model';
+import { emptyLibrary, type PackingList, type Selection, type Template } from './model';
 import { item, makeTemplate, testDefaults } from './test-helpers';
 
 const library = resolveLibrary(emptyLibrary(), testDefaults);
@@ -33,7 +33,7 @@ describe('generating a list', () => {
     });
 
     it('does not fuzzy match differently named items', () => {
-        const list = addTemplate(make(pick('a')), makeTemplate('x', [item('Sock')]), null, library.categories);
+        const list = addTemplate(make(pick('a')), makeTemplate('x', [item('Sock')]), null, library);
         expect(names(list)).toContain('Sock');
     });
 
@@ -68,7 +68,7 @@ describe('adding a template to an existing list', () => {
         let list = make(pick('a'));
         list     = updateItem(list, idOf(list, 'Socks'), { checked: true, notes: 'wool', section: 'prepare' });
         list     = addItem(list, { name: 'Passport', categoryId: list.categories[0].id, section: 'pack', notes: '' });
-        const next = addTemplate(list, library.templates[1], 'summer', library.categories);
+        const next = addTemplate(list, library.templates[1], 'summer', library);
         expect(next.items.slice(0, list.items.length)).toEqual(list.items);
         expect(names(next)).toEqual(['Socks', 'Soap', 'Lock up', 'Passport', 'Shorts']);
         expect(next.sources).toHaveLength(2);
@@ -76,18 +76,18 @@ describe('adding a template to an existing list', () => {
 
     it('refuses a template the list already includes, whatever the variation', () => {
         const list = make(pick('b', 'summer'));
-        expect(() => addTemplate(list, library.templates[1], 'winter', library.categories)).toThrow('already includes');
+        expect(() => addTemplate(list, library.templates[1], 'winter', library)).toThrow('already includes');
     });
 
     it('matches a renamed category by its source, keeping the name the list already has', () => {
         const renamed = resolveLibrary(renameCategory(emptyLibrary(), 'c-clothes', 'Apparel', testDefaults), testDefaults);
-        const list    = addTemplate(make(pick('a')), renamed.templates[1], 'summer', renamed.categories);
+        const list    = addTemplate(make(pick('a')), renamed.templates[1], 'summer', renamed);
         expect(headings(list)).toEqual(['Clothes', 'Washing', 'Home']);
     });
 
     it('falls back to matching a category by name, then creates it at the end', () => {
         const categories = [{ id: 'new-id', name: ' clothes ' }, { id: 'c-pets', name: 'Pets' }];
-        const list       = addTemplate(make(pick('a')), makeTemplate('x', [item('Cap', 'new-id'), item('Leash', 'c-pets'), item('Odd', 'gone')]), null, categories);
+        const list       = addTemplate(make(pick('a')), makeTemplate('x', [item('Cap', 'new-id'), item('Leash', 'c-pets'), item('Odd', 'gone')]), null, { templates: [], categories });
         expect(headings(list)).toEqual(['Clothes', 'Washing', 'Home', 'Pets', 'Uncategorized']);
     });
 });
@@ -97,7 +97,7 @@ describe('exclusions', () => {
         let list = make(pick('a'));
         list     = removeItem(list, idOf(list, 'Socks'));
         expect(list.exclusions).toEqual(['socks']);
-        expect(names(addTemplate(list, library.templates[1], null, library.categories))).toEqual(['Soap', 'Lock up']);
+        expect(names(addTemplate(list, library.templates[1], null, library))).toEqual(['Soap', 'Lock up']);
     });
 
     it.each(['add', 'rename'])('is cleared when the name is restored manually by %s', (how) => {
@@ -198,5 +198,29 @@ describe('category groups', () => {
         const grouped = { categories: [categories[0]], templates: [makeTemplate('t', [item('Ham', 'a')])] };
         const list    = generateList(details, [pick('t')], grouped);
         expect(list.categories[0]).toMatchObject({ name: 'Meat', group: 'Groceries' });
+    });
+});
+
+describe('included templates', () => {
+    const include = (template: Template, ...targets: Template[]): Template => ({ ...template, includes: targets.map(({ id, name }) => ({ id, name })) });
+
+    it('expands own items first, then includes, transitively, each template once', () => {
+        const inner  = makeTemplate('inner', [item('Plug')]);
+        const middle = include(makeTemplate('middle', [item('Cable')]), inner);
+        const outer  = include(makeTemplate('outer', [item('Bag')]), middle, inner);
+        const self   = { ...outer, includes: [...(outer.includes ?? []), { id: 'outer', name: outer.name }] };
+        expect(expandIncludes(self, [self, middle, inner])).toEqual({ items: [item('Bag'), item('Cable'), item('Plug')], missing: [] });
+    });
+
+    it('names a missing include without stopping the rest', () => {
+        const orphan = { ...makeTemplate('x', [item('Hat')]), includes: [{ id: 'gone', name: 'Gone' }] };
+        expect(expandIncludes(orphan, [orphan])).toEqual({ items: [item('Hat')], missing: ['Gone'] });
+    });
+
+    it('adds the included items to a generated list, while the list keeps only the template picked', () => {
+        const lib  = resolveLibrary(saveTemplate(emptyLibrary(), include(makeTemplate('c', []), makeTemplate('a', []))), testDefaults);
+        const list = generateList(details, [pick('c')], lib);
+        expect(list.sources.map((s) => s.templateId)).toEqual(['c']);
+        expect(names(list)).toEqual(['Socks', 'Soap', 'Lock up']);
     });
 });

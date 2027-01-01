@@ -13,6 +13,8 @@
     const template   = $derived(library.templates.find((t) => t.id === templateId));
     const categories = $derived(library.categories);
     const used       = $derived(usedCategories(template?.items ?? [], categories));
+    const included   = $derived(template?.includes ?? []);
+    const addable    = $derived(library.templates.filter((t) => t.id !== templateId && !included.some((i) => i.id === t.id)));
     // a default that the user has not yet changed: offer to edit a copy instead
     const untouched  = $derived(isDefaultTemplate(templateId) && !store.libraryData.templates.some((t) => t.id === templateId));
 
@@ -45,6 +47,7 @@
             <button type="button" class="primary" onclick={copy}>Make a copy</button>
         </div>
         <div class="template-preview">
+            {#if included.length > 0}<p>Includes: {included.map((i) => i.name).join(', ')}</p>{/if}
             {#each groupItems(used, template.items) as group (group.id)}
                 <h2>{group.title}</h2>
                 {#each group.groups as { category, items } (category.id)}
@@ -63,6 +66,34 @@
         Template name
         <input value={template.name} onchange={(e) => { const name = e.currentTarget.value.trim() || template.name; e.currentTarget.value = name; save({ name }); }}>
     </label>
+
+    <details class="panel">
+        <summary>Included templates ({included.length})</summary>
+        <ul class="included">
+            {#each included as include (include.id)}
+                <li>
+                    <span class="grow">{include.name}</span>
+                    {#if !library.templates.some((t) => t.id === include.id)}<small class="missing" title="This template no longer exists, so it is left out">missing</small>{/if}
+                    <button type="button" class="danger" aria-label="Remove {include.name}" onclick={() => save({ includes: included.filter((i) => i.id !== include.id) })}>Remove</button>
+                </li>
+            {:else}
+                <li><small>None. Items from included templates are added when a list is generated.</small></li>
+            {/each}
+            <li>
+                <select aria-label="Include a template" onchange={(e) => {
+                    const found = addable.find((t) => t.id === e.currentTarget.value);
+                    if (found) {
+                        save({ includes: [...included, { id: found.id, name: found.name }] });
+                    }
+                }}>
+                    <option value="">Add a template</option>
+                    {#each addable as option (option.id)}
+                        <option value={option.id}>{option.name}</option>
+                    {/each}
+                </select>
+            </li>
+        </ul>
+    </details>
 
     <ItemBoard
         sections={groupItems(used, template.items)}

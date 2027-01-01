@@ -90,3 +90,20 @@ describe('export and import', () => {
         expect(() => parseLists('{"version":2}')).toThrow('version 2');
     });
 });
+
+describe('included templates in a backup', () => {
+    const withIncludes = (includes: unknown) => {
+        const backup = JSON.parse(exportBackup(saveTemplate(emptyLibrary(), { ...makeTemplate('c', []), includes: [{ id: 'a', name: 'Template a' }] }), lists));
+        backup.library.templates[0].includes = includes;
+        return JSON.stringify(backup);
+    };
+
+    it('keep the includes of a template', () => {
+        expect(parseBackup(withIncludes([{ id: 'a', name: 'Template a' }])).library.templates[0].includes).toEqual([{ id: 'a', name: 'Template a' }]);
+    });
+
+    it('reject includes that are not a list of id and name', () => {
+        expect(() => parseBackup(withIncludes('a'))).toThrow('damaged');
+        expect(() => parseBackup(withIncludes([{ id: 'a' }]))).toThrow('damaged');
+    });
+});

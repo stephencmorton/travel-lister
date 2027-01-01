@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULTS } from './defaults';
 import {
-    clashingTemplates, createCategory, createTemplate, deleteCategory, deleteTemplate, duplicateTemplate, importTemplates, isDefaultTemplate,
+    clashingTemplates, createCategory, createTemplate, deleteCategory, deleteTemplate, duplicateTemplate, importTemplates, isDefaultTemplate, resolveAll, templatesIncluding,
     ownTemplates, renameCategory, reorderCategories, resolveLibrary, saveTemplate, setCategoryGroup, setCategoryOnlyWhenUsed, setTemplateFavorite,
 } from './library';
-import { emptyLibrary, newId, normalizeName } from './model';
+import { emptyLibrary, newId, normalizeName, type Template } from './model';
 import { item, makeTemplate, testDefaults } from './test-helpers';
 import { parseTemplatesFile, templatesToYaml } from './yaml';
 
@@ -252,5 +252,81 @@ describe('category groups', () => {
         const result = importTemplates(emptyLibrary(), file, 'keep', testDefaults);
         expect(found(result, 'Meat')!.group).toBe('Groceries');
         expect(found(result, 'Clothes')!.group).toBeUndefined();
+    });
+});
+
+describe('included templates', () => {
+    const withIncludes = (template: Template, includes: { id: string; name: string }[]): Template => ({ ...template, includes });
+    const noHidden     = { ...emptyLibrary(), settings: { completedToBottom: false, hideDefaultTemplates: true } };
+
+    it('follow a template by id, and by name when the id is unknown', () => {
+        const data = saveTemplate(emptyLibrary(), withIncludes(makeTemplate('c', []), [{ id: 'gone', name: 'Template b' }]));
+        expect(resolve(data).templates.find((t) => t.id === 'c')!.includes).toEqual([{ id: 'b', name: 'Template b' }]);
+    });
+
+    it('keep an unmatched include as stored', () => {
+        const data = saveTemplate(emptyLibrary(), withIncludes(makeTemplate('c', []), [{ id: 'gone', name: 'Gone' }]));
+        expect(resolve(data).templates.find((t) => t.id === 'c')!.includes).toEqual([{ id: 'gone', name: 'Gone' }]);
+    });
+
+    it('resolve to a hidden default without showing it', () => {
+        const data = saveTemplate(noHidden, withIncludes(makeTemplate('c', []), [{ id: 'a', name: 'Template a' }]));
+        expect(resolve(data).templates.map((t) => t.id)).toEqual(['c']);
+        expect(resolve(data).templates.find((t) => t.id === 'c')!.includes).toEqual([{ id: 'a', name: 'Template a' }]);
+    });
+
+    it('record the current name of a deleted template in the templates that include it', () => {
+        const data  = saveTemplate(emptyLibrary(), withIncludes(makeTemplate('c', []), [{ id: 'a', name: 'old name' }]));
+        const after = deleteTemplate(data, 'a', testDefaults);
+        expect(after.templates[0].includes).toEqual([{ id: 'a', name: 'Template a' }]);
+    });
+
+    it('finds the templates that include a given template, hidden ones included', () => {
+        const data = saveTemplate(emptyLibrary(), withIncludes(makeTemplate('c', []), [{ id: 'a', name: 'Template a' }]));
+        expect(templatesIncluding(resolveAll(data, testDefaults), 'a').map((t) => t.id)).toEqual(['c']);
+    });
+
+    it('are copied by duplicate', () => {
+        const data = saveTemplate(emptyLibrary(), withIncludes(makeTemplate('c', []), [{ id: 'a', name: 'Template a' }]));
+        const copy = duplicateTemplate(data, 'c', testDefaults);
+        expect(copy.data.templates.find((t) => t.id === copy.id)!.includes).toEqual([{ id: 'a', name: 'Template a' }]);
+    });
+
+    it('link to the file\'s own template on import, and to a later template with the same name', () => {
+        const trip  = 'travel-lister: templates\ntemplates:\n  - name: Trip\n    include:\n      - Extra\n      - Later\n  - name: Extra\n    to pack:\n      Clothing: [Hat]\n';
+        const data  = importTemplates(emptyLibrary(), parseTemplatesFile(trip), 'keep', testDefaults);
+        const extra = resolve(data).templates.find((t) => t.name === 'Extra')!;
+        expect(resolve(data).templates.find((t) => t.name === 'Trip')!.includes!.map((i) => i.id)).toEqual([extra.id, expect.any(String)]);
+
+        const later = 'travel-lister: templates\ntemplates:\n  - name: Later\n    to pack:\n      Clothing: [Coat]\n';
+        const after = importTemplates(data, parseTemplatesFile(later), 'keep', testDefaults);
+        const found = resolve(after).templates.find((t) => t.name === 'Later')!;
+        expect(resolve(after).templates.find((t) => t.name === 'Trip')!.includes![1]).toEqual({ id: found.id, name: 'Later' });
+    });
+
+    it('ships Week away including Travel electronics', () => {
+        const week = DEFAULTS.templates.find((t) => t.name === 'Week away')!;
+        expect(week.includes).toEqual([{ id: 'tpl-electronics', name: 'Travel electronics' }]);
+    });
+});
+
+describe('deleting a template that no longer resolves', () => {
+    it('keeps the stored name in the templates that still include it', () => {
+        const data  = saveTemplate(emptyLibrary(), { ...makeTemplate('c', []), includes: [{ id: 'gone', name: 'Gone' }] });
+        const after = deleteTemplate(data, 'gone', testDefaults);
+        expect(after.templates[0].includes).toEqual([{ id: 'gone', name: 'Gone' }]);
+    });
+
+    it('imports a file template that has no includes list', () => {
+        const file = { categories: [], templates: [{ name: 'Plain', items: [] }] };
+        expect(resolve(importTemplates(emptyLibrary(), file, 'keep', testDefaults)).templates.find((t) => t.name === 'Plain')!.includes).toBeUndefined();
+    });
+});
+
+describe('deleting one of several included templates', () => {
+    it('renames only the deleted include', () => {
+        const data  = saveTemplate(emptyLibrary(), { ...makeTemplate('c', []), includes: [{ id: 'a', name: 'old' }, { id: 'b', name: 'Template b' }] });
+        const after = deleteTemplate(data, 'a', testDefaults);
+        expect(after.templates[0].includes).toEqual([{ id: 'a', name: 'Template a' }, { id: 'b', name: 'Template b' }]);
     });
 });

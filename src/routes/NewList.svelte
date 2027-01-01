@@ -2,9 +2,9 @@
     import { untrack } from 'svelte';
     import ModeBar from '../components/ModeBar.svelte';
     import TemplateEditor from '../components/TemplateEditor.svelte';
-    import { generateList, reuseSelection } from '../lib/generate';
+    import { expandIncludes, generateList, reuseSelection } from '../lib/generate';
     import { ownTemplates, resolveAll, setTemplateFavorite } from '../lib/library';
-    import type { Season, Selection } from '../lib/model';
+    import type { Season, Selection, Template } from '../lib/model';
     import type { Store } from '../lib/store.svelte';
 
     let { store, fromId }: { store: Store; fromId?: string } = $props();
@@ -43,6 +43,8 @@
     function replace(templateId: string, changes: Partial<Selection>) {
         selections = selections.map((s) => (s.templateId === templateId ? { ...s, ...changes } : s));
     }
+
+    const missingIn = (template: Template) => [...new Set(expandIncludes(template, all.templates).missing)];
 
     function generate(event: SubmitEvent) {
         event.preventDefault();
@@ -136,6 +138,10 @@
                     {#each chosen as entry (entry.templateId)}
                         <li>
                             {entry.template.name}
+                            {#if entry.template.includes?.length}<small>includes {entry.template.includes.map((i) => i.name).join(', ')}</small>{/if}
+                            {#if missingIn(entry.template).length > 0}
+                                <p class="error" role="alert">{entry.template.name} includes {missingIn(entry.template).join(', ')}, which no longer exists. It will be left out.</p>
+                            {/if}
                         </li>
                     {/each}
                 </ol>

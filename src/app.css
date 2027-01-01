@@ -132,6 +132,11 @@ body        { margin: 0; }
     main > ul.sortable input.group { flex: none; width: 9rem; }
     main > ul.sortable .usage    { flex: none; width: 6.5rem; text-align: right; }
     main > ul.sortable .only-when-used { flex: none; display: flex; align-items: center; gap: 0.35rem; font-size: 0.8rem; color: var(--muted); }
+    ul.included                  { list-style: none; margin: 0.5rem 0 0; padding: 0; }
+    ul.included li               { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; min-height: 2.2rem; }
+    ul.included li + li          { border-top: 1px solid var(--line); }
+    ul.included button           { font-size: 0.87rem; min-height: 2rem; box-shadow: none; }
+    ul.included .missing         { color: var(--danger); font-size: 0.8rem; }
     .handle                      { cursor: grab; color: #94a3b8; padding: 0 0.2rem; letter-spacing: -0.2em; }
 
     .mode-bar                    { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin: 0 0 1.25rem;

@@ -153,3 +153,23 @@ describe('category groups in files', () => {
         expect(() => parseTemplatesFile(`travel-lister: templates\n${body}`)).toThrow(message);
     });
 });
+
+describe('included templates in files', () => {
+    it('write includes by name and read them back', () => {
+        const parent = { ...makeTemplate('p', [item('Hat')]), includes: [{ id: 'x', name: 'Electronics' }] };
+        const file   = parseTemplatesFile(templatesToYaml(library.categories, [parent]));
+        expect(file.templates[0].include).toEqual(['Electronics']);
+        expect(templateSignature(file.templates[0])).toBe(templateSignature(parent, library.categories));
+    });
+
+    it('treat a change to includes alone as a different template', () => {
+        const plain = makeTemplate('p', [item('Hat')]);
+        expect(templateSignature({ ...plain, includes: [{ id: 'x', name: 'Electronics' }] })).not.toBe(templateSignature(plain));
+    });
+
+    it('map shipped includes from names to ids, and reject an unknown name', () => {
+        const source = 'travel-lister: defaults\ntemplates:\n  - id: t\n    name: T\n    include: [U]\n  - id: u\n    name: U\n';
+        expect(parseDefaults(source).templates[0].includes).toEqual([{ id: 'u', name: 'U' }]);
+        expect(() => parseDefaults('travel-lister: defaults\ntemplates:\n  - id: t\n    name: T\n    include: [Nope]')).toThrow('unknown template "Nope"');
+    });
+});

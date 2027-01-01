@@ -27,21 +27,45 @@ export function ensureListCategory(list: PackingList, category: Category): { lis
     return { list: { ...list, categories: [...list.categories, added] }, id: added.id };
 }
 
-/** Appends a template's items to a list, skipping names already present or excluded. */
-export function addTemplate(list: PackingList, template: Template, season: Season | null, categories: Category[]): PackingList {
+/** A template's items followed by those of the templates it includes, each template once. Missing includes are named. */
+export function expandIncludes(template: Template, templates: Template[]): { items: Template['items']; missing: string[] } {
+    const items:   Template['items'] = [];
+    const missing: string[]          = [];
+    const visited                    = new Set<string>();
+    const visit = (current: Template) => {
+        if (visited.has(current.id)) {
+            return;
+        }
+        visited.add(current.id);
+        items.push(...current.items);
+        for (const include of current.includes ?? []) {
+            const found = templates.find((t) => t.id === include.id);
+            if (found) {
+                visit(found);
+            } else {
+                missing.push(include.name);
+            }
+        }
+    };
+    visit(template);
+    return { items, missing };
+}
+
+/** Appends a template's items, and those it includes, to a list, skipping names already present or excluded. */
+export function addTemplate(list: PackingList, template: Template, season: Season | null, library: Library): PackingList {
     if (list.sources.some((source) => source.templateId === template.id)) {
         throw new Error(`This list already includes ${template.name}.`);
     }
     const seen   = new Set([...list.items.map((item) => normalizeName(item.name)), ...list.exclusions]);
     let   result = { ...list, items: [...list.items], sources: [...list.sources, { templateId: template.id, name: template.name, season }] };
 
-    for (const item of template.items) {
+    for (const item of expandIncludes(template, library.templates).items) {
         const key = normalizeName(item.name);
         if ((item.season !== null && item.season !== season) || seen.has(key)) {
             continue;
         }
         seen.add(key);
-        const category = categories.find((c) => c.id === item.categoryId) ?? { id: item.categoryId, name: 'Uncategorized' };
+        const category = library.categories.find((c) => c.id === item.categoryId) ?? { id: item.categoryId, name: 'Uncategorized' };
         const ensured  = ensureListCategory(result, category);
         result         = ensured.list;
         result.items.push({ id: newId(), name: item.name.trim(), categoryId: ensured.id, section: item.section, notes: item.notes, checked: false });
@@ -56,7 +80,7 @@ export function generateList(details: ListDetails, selections: Selection[], libr
         if (!template) {
             throw new Error('A selected template no longer exists.');
         }
-        list = addTemplate(list, template, details.season ?? season, library.categories);
+        list = addTemplate(list, template, details.season ?? season, library);
     }
     return list;
 }

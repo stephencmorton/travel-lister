@@ -1,7 +1,7 @@
 <script lang="ts">
     import ConfirmDialog from '../components/ConfirmDialog.svelte';
     import { download, pickedFile } from '../files';
-    import { clashingTemplates, createTemplate, deleteTemplate, duplicateTemplate, importTemplates, isDefaultTemplate, ownTemplates, resolveAll, setTemplateFavorite } from '../lib/library';
+    import { clashingTemplates, createTemplate, deleteTemplate, duplicateTemplate, importTemplates, isDefaultTemplate, ownTemplates, resolveAll, setTemplateFavorite, templatesIncluding } from '../lib/library';
     import type { Template } from '../lib/model';
     import type { Store } from '../lib/store.svelte';
     import { parseTemplatesFile, templatesToYaml, type TemplatesFile } from '../lib/yaml';
@@ -20,6 +20,8 @@
     const visible = $derived(store.library.templates.filter((template) =>
         view === 'all' || (view === 'mine' ? ownIds.has(template.id) : store.libraryData.favoriteTemplates.includes(template.id)),
     ));
+
+    const includers = $derived(deleting ? templatesIncluding(resolveAll(store.libraryData), deleting.id).map((t) => t.name) : []);
 
     function exportOwn() {
         download('my-templates', templatesToYaml(resolveAll(store.libraryData).categories, ownTemplates(store.libraryData)), 'yaml');
@@ -119,7 +121,7 @@
 
 {#if deleting}
     <ConfirmDialog
-        message={`Permanently delete the template "${deleting.name}"? Lists already made from it are not affected.`}
+        message={`Permanently delete the template "${deleting.name}"? Lists already made from it are not affected.${includers.length > 0 ? ` It is included by ${includers.join(', ')}, which will warn that it is missing.` : ''}`}
         actions={[{ label: 'Delete', danger: true, run: () => { const { id } = deleting!; store.updateLibrary((data) => deleteTemplate(data, id)); deleting = null; } }]}
         oncancel={() => (deleting = null)}
     />

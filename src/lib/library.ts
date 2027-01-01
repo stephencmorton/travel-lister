@@ -8,15 +8,30 @@ export interface Library {
     templates:  Template[];
 }
 
+/** Points each include at the template it names, by id or else by name. Unmatched includes are kept as stored. */
+function resolveIncludes(templates: Template[]): Template[] {
+    const byId   = new Map(templates.map((t) => [t.id, t]));
+    const byName = new Map(templates.map((t) => [normalizeName(t.name), t]));
+    return templates.map((t) => (t.includes ? {
+        ...t,
+        includes: t.includes.map((include) => {
+            const target = byId.get(include.id) ?? byName.get(normalizeName(include.name));
+            return target ? { id: target.id, name: target.name } : include;
+        }),
+    } : t));
+}
+
 export function resolveLibrary(data: LibraryData, defaults: Defaults = DEFAULTS): Library {
     const changedTemplates = new Map(data.templates.map((t) => [t.id, t]));
     const defaultTemplates = new Set(defaults.templates.map((t) => t.id));
-    const templates        = [
-        ...defaults.templates
-            .filter((t) => !data.removedTemplates.includes(t.id) && (changedTemplates.has(t.id) || !data.settings.hideDefaultTemplates || data.favoriteTemplates.includes(t.id)))
-            .map((t) => changedTemplates.get(t.id) ?? t),
+    // includes resolve against every template, including hidden defaults
+    const everything       = resolveIncludes([
+        ...defaults.templates.filter((t) => !data.removedTemplates.includes(t.id)).map((t) => changedTemplates.get(t.id) ?? t),
         ...data.templates.filter((t) => !defaultTemplates.has(t.id)),
-    ].sort((a, b) => a.name.localeCompare(b.name));
+    ]);
+    const templates        = everything
+        .filter((t) => !defaultTemplates.has(t.id) || changedTemplates.has(t.id) || !data.settings.hideDefaultTemplates || data.favoriteTemplates.includes(t.id))
+        .sort((a, b) => a.name.localeCompare(b.name));
 
     const changed    = new Map(data.categories.map((c) => [c.id, c]));
     const shipped    = new Set(defaults.categories.map((c) => c.id));
@@ -82,17 +97,28 @@ export function duplicateTemplate(data: LibraryData, id: string, defaults: Defau
     if (!source) {
         throw new Error('That template no longer exists.');
     }
-    const copy = { id: newId(), name: `${source.name} (copy)`, items: source.items.map((item) => ({ ...item, id: newId() })) };
+    const copy = { id: newId(), name: `${source.name} (copy)`, items: source.items.map((item) => ({ ...item, id: newId() })), includes: source.includes };
     return { data: saveTemplate(data, copy), id: copy.id };
 }
 
+/** Removes a template. Templates that include it keep the reference, now under its current name, and warn that it is missing. */
 export function deleteTemplate(data: LibraryData, id: string, defaults: Defaults = DEFAULTS): LibraryData {
+    const name      = resolveAll(data, defaults).templates.find((t) => t.id === id)?.name;
+    const templates = data.templates.filter((t) => t.id !== id).map((t) => (t.includes?.some((include) => include.id === id) && name ? {
+        ...t,
+        includes: t.includes.map((include) => (include.id === id ? { ...include, name } : include)),
+    } : t));
     return {
         ...data,
-        templates:        data.templates.filter((t) => t.id !== id),
-        removedTemplates: isDefaultTemplate(id, defaults) ? [...data.removedTemplates, id] : data.removedTemplates,
+        templates,
+        removedTemplates:  isDefaultTemplate(id, defaults) ? [...data.removedTemplates, id] : data.removedTemplates,
         favoriteTemplates: data.favoriteTemplates.filter((favorite) => favorite !== id),
     };
+}
+
+/** The templates that include the given one. */
+export function templatesIncluding(library: Library, id: string): Template[] {
+    return library.templates.filter((t) => t.includes?.some((include) => include.id === id));
 }
 
 export function setTemplateFavorite(data: LibraryData, id: string, favorite: boolean): LibraryData {
@@ -208,15 +234,23 @@ export function importTemplates(data: LibraryData, file: TemplatesFile, onClash:
     };
 
     const ordered = [...new Set(file.categories.map((c) => categoryId(c.name, c.group)))];
-    for (const { incoming, existing, identical } of matchTemplates(library, file)) {
+    const matches = matchTemplates(library, file).map((match) => {
+        const replace = match.existing !== undefined && onClash === 'replace';
+        return { ...match, replace, id: match.identical || replace ? match.existing!.id : newId() };
+    });
+    // include names resolve to the file's own templates first, then to the library's; a name nothing matches is kept for later
+    const known   = new Map(library.templates.map((t) => [normalizeName(t.name), t.id]));
+    matches.forEach((match) => known.set(normalizeName(match.incoming.name), match.id));
+    for (const { incoming, existing, identical, replace, id } of matches) {
         if (identical) {
             continue;
         }
-        const replace = existing !== undefined && onClash === 'replace';
-        result        = saveTemplate(result, {
-            id:    replace ? existing.id : newId(),
+        const includes = (incoming.include ?? []).map((name) => ({ id: known.get(normalizeName(name)) ?? newId(), name }));
+        result         = saveTemplate(result, {
+            id,
             name:  existing && !replace ? `${incoming.name} (imported)` : incoming.name,
             items: incoming.items.map(({ category, ...item }) => ({ ...item, id: newId(), categoryId: categoryId(category) })),
+            ...(includes.length > 0 && { includes }),
         });
     }
     // the file's category order applies to the categories it names

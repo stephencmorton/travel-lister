@@ -4,8 +4,8 @@
     import PrintView from '../components/PrintView.svelte';
     import TemplateEditor from '../components/TemplateEditor.svelte';
     import { download } from '../files';
-    import { addItem, addTemplate, ensureListCategory, groupList, removeItem, reorderItems, reorderListCategories, updateItem, type NewItem } from '../lib/generate';
-    import { isDefaultTemplate } from '../lib/library';
+    import { addItem, addTemplate, ensureListCategory, expandIncludes, groupList, removeItem, reorderItems, reorderListCategories, updateItem, type NewItem } from '../lib/generate';
+    import { isDefaultTemplate, resolveAll } from '../lib/library';
     import { normalizeName, type ListItem, type PackingList, type Season } from '../lib/model';
     import type { Store } from '../lib/store.svelte';
     import { listToYaml } from '../lib/yaml';
@@ -29,7 +29,9 @@
     let departureInput = $state<HTMLInputElement>();
     let returnInput    = $state<HTMLInputElement>();
 
+    const all      = $derived(resolveAll(store.libraryData));
     const template = $derived(store.library.templates.find((t) => t.id === templateId));
+    const expanded = $derived(template ? expandIncludes(template, all.templates) : { items: [], missing: [] });
     const defaultTemplates = $derived(store.library.templates.filter((t) => isDefaultTemplate(t.id)));
     const myTemplates = $derived(store.library.templates.filter((t) => !isDefaultTemplate(t.id)));
 
@@ -84,7 +86,7 @@
 
     function importTemplate() {
         const before = list!.items.length;
-        update((current) => addTemplate(current, template!, current.season ?? (season || null), store.library.categories));
+        update((current) => addTemplate(current, template!, current.season ?? (season || null), all));
         added      = `Added ${list!.items.length - before} items from ${template!.name}.`;
         templateId = '';
         season     = '';
@@ -156,7 +158,7 @@
                         </optgroup>
                     {/if}
                 </select>
-                {#if list.season === undefined && template?.items.some((item) => item.season)}
+                {#if list.season === undefined && expanded.items.some((item) => item.season)}
                     <select aria-label="Season" bind:value={season}>
                         <option value="">Common items only</option>
                         <option value="summer">Summer</option>
@@ -166,6 +168,9 @@
                 <button type="button" disabled={!template} onclick={() => (editing = true)}>Edit template first</button>
                 <button type="button" class="primary" disabled={!template} onclick={importTemplate}>Add to list</button>
             </div>
+            {#if expanded.missing.length > 0}
+                <p class="error" role="alert">{template?.name} includes {[...new Set(expanded.missing)].join(', ')}, which no longer exists. It will be left out.</p>
+            {/if}
         </details>
         {#if added}<p role="status">{added}</p>{/if}
 

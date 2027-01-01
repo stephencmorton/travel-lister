@@ -38,6 +38,7 @@ Examples:
 Templates:
 - Have a name.
 - Contain items.
+- Can include other templates. Their items are added after the template's own items when a list is generated, and includes may include others in turn. A missing include is named in a warning and left out; it does not block the list.
 - Can optionally have a summer/winter variation.
 - Can be selected when generating a new list.
 - Can be created, edited, duplicated, and deleted by the user.
@@ -334,6 +335,7 @@ Template editing is not available from the generated-list editing activity.
 
 Deleting a template:
 - Requires confirmation.
+- Names the templates that include it. Those keep the reference and warn that it is missing; deletion is not blocked.
 - Permanently removes it from the template library.
 - Does not affect any previously generated lists.
 

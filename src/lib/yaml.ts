@@ -6,8 +6,9 @@ import { newId, normalizeName, SECTIONS, type Category, type ListCategory, type 
 export type FileItem = Omit<TemplateItem, 'id' | 'categoryId'> & { category: string };
 
 export interface FileTemplate {
-    name:  string;
-    items: FileItem[];
+    name:     string;
+    items:    FileItem[];
+    include?: string[];
 }
 
 /** A category as written in a file: its name, and optionally the group it belongs to. */
@@ -53,17 +54,22 @@ function write(document: object): string {
 
 function templateDocument(template: FileTemplate) {
     const order = [...new Set(template.items.map((item) => item.category))];
-    return { name: template.name, ...writeSections(template.items, (item) => item.category, order) };
+    return { name: template.name, ...(template.include?.length ? { include: template.include } : {}), ...writeSections(template.items, (item) => item.category, order) };
 }
 
 /** A comparable form of a template that ignores ids. Pass categories for a stored template. */
 export function templateSignature(template: Template | FileTemplate, categories: Category[] = []): string {
-    const items = template.items.map((item) => ('category' in item ? item : { ...item, category: categories.find((c) => c.id === item.categoryId)?.name ?? '' }));
-    return write(templateDocument({ name: template.name, items }));
+    const items   = template.items.map((item) => ('category' in item ? item : { ...item, category: categories.find((c) => c.id === item.categoryId)?.name ?? '' }));
+    const include = (template as Template).includes?.map((t) => t.name) ?? (template as FileTemplate).include;
+    return write(templateDocument({ name: template.name, include, items }));
 }
 
 export function templatesToYaml(categories: Category[], templates: Template[]): string {
-    const named = templates.map((t) => ({ name: t.name, items: t.items.map((item) => ({ ...item, category: categories.find((c) => c.id === item.categoryId)!.name })) }));
+    const named = templates.map((t) => ({
+        name:    t.name,
+        include: t.includes?.map((include) => include.name),
+        items:   t.items.map((item) => ({ ...item, category: categories.find((c) => c.id === item.categoryId)!.name })),
+    }));
     const written = categories.map((c) => (c.group ? { name: c.name, group: c.group } : c.name));
     return write({ [KIND_KEY]: 'templates', categories: written, templates: named.map(templateDocument) });
 }
@@ -149,9 +155,10 @@ function read(source: string, kind: 'templates' | 'list' | 'defaults', allowed: 
 }
 
 function readTemplate(value: unknown, path: string, allowed: string[] = []) {
-    const template = asMap(value, path, ['name', ...Object.values(SECTION_KEYS), ...allowed]);
+    const template = asMap(value, path, ['name', 'include', ...Object.values(SECTION_KEYS), ...allowed]);
     const items    = readSections(template, `${path}.`, 'season').map(({ checked, ...item }) => item);
-    return { id: template.id, name: asText(template.name, `${path}.name`), items };
+    const include  = asList(template.include, `${path}.include`).map((name, i) => asText(name, `${path}.include[${i + 1}]`));
+    return { id: template.id, name: asText(template.name, `${path}.name`), items, include };
 }
 
 function readCategory(value: unknown, path: string): FileCategory {
@@ -165,30 +172,37 @@ export function parseTemplatesFile(source: string): TemplatesFile {
     return {
         categories: asList(file.categories, 'categories').map((value, i) => readCategory(value, `categories[${i + 1}]`)),
         templates:  asList(file.templates, 'templates').map((value, i) => {
-            const { name, items } = readTemplate(value, `templates[${i + 1}]`);
-            return { name, items };
+            const { name, items, include } = readTemplate(value, `templates[${i + 1}]`);
+            return { name, items, include };
         }),
     };
 }
 
-/** Reads the shipped defaults, which carry ids because the user's changes are stored against them. */
+/** Reads the shipped defaults, which carry ids because the user's changes are stored against them. Includes are written by name. */
 export function parseDefaults(source: string): { categories: Category[]; templates: Template[] } {
     const file       = read(source, 'defaults', ['categories', 'templates']);
     const categories = asList(file.categories, 'categories').map((value, i) => {
         const fields = asMap(value, `categories[${i + 1}]`, ['id', 'name']);
         return { id: asText(fields.id, `categories[${i + 1}].id`), name: asText(fields.name, `categories[${i + 1}].name`) };
     });
-    const templates  = asList(file.templates, 'templates').map((value, i) => {
+    const parsed     = asList(file.templates, 'templates').map((value, i) => {
         const template = readTemplate(value, `templates[${i + 1}]`, ['id']);
-        const id       = asText(template.id, `templates[${i + 1}].id`);
-        const items    = template.items.map(({ category, ...item }) => ({
-            ...item,
-            id:         `${id}-${item.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
-            categoryId: categories.find((c) => c.name === category)?.id ?? fail(template.name, `unknown category "${category}"`),
-        }));
-        return { id, name: template.name, items };
+        return { ...template, id: asText(template.id, `templates[${i + 1}].id`) };
     });
-    return { categories, templates };
+    const ids        = new Map(parsed.map((template) => [template.name, template.id]));
+    return {
+        categories,
+        templates: parsed.map(({ id, name, items, include }) => ({
+            id,
+            name,
+            items:    items.map(({ category, ...item }) => ({
+                ...item,
+                id:         `${id}-${item.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+                categoryId: categories.find((c) => c.name === category)?.id ?? fail(name, `unknown category "${category}"`),
+            })),
+            includes: include.map((includeName) => ({ id: ids.get(includeName) ?? fail(name, `unknown template "${includeName}"`), name: includeName })),
+        })),
+    };
 }
 
 export function listToYaml(list: PackingList): string {
