@@ -32,8 +32,8 @@ templates:
         - Underwear
         - Socks
         - Shirts
-        - Trousers
-        - Pyjamas
+        - Pants
+        - Pajamas
         - name: Shorts
           season: summer
         - name: Warm sweater
@@ -53,7 +53,7 @@ templates:
     to prepare:
       Home preparation:
         - Lock doors and windows
-        - Take out rubbish
+        - Take out garbage
   - id: tpl-week
     name: Week away
     include:
@@ -63,8 +63,8 @@ templates:
         - 7 pairs of underwear
         - 7 pairs of socks
         - Shirts
-        - Trousers
-        - Pyjamas
+        - Pants
+        - Pajamas
         - Comfortable shoes
         - name: Shorts
           season: summer
@@ -115,7 +115,7 @@ templates:
         - Sunscreen
         - Lip balm
       Travel documents:
-        - Lift passes
+        - Lift tickets
     to prepare:
       Home preparation:
         - name: Service skis
@@ -135,7 +135,7 @@ templates:
           season: winter
       Toiletries:
         - Kids toothbrushes
-        - Children's medicines
+        - Children's medications
         - Wipes
         - Diapers or pull-ups
         - Diaper bags
@@ -162,7 +162,7 @@ templates:
         - Check child travel document requirements
         - Confirm car seat arrangements for transfers
       Toiletries:
-        - Pack regular medicines and a child-appropriate first-aid kit
+        - Pack regular medications and a child-appropriate first-aid kit
   - id: tpl-christmas
     name: Christmas
     to pack:
@@ -213,26 +213,26 @@ templates:
   - id: tpl-hiking
     name: Hiking holiday
     to pack:
-      Sports gear:
-        - Hiking boots
+      Clothing:
         - Hiking socks
         - Waterproof jacket
-        - Quick-dry trousers
+        - Quick-dry pants
         - name: Sun hat
           season: summer
         - name: Insulated jacket
           season: winter
+      Outdoor gear:
+        - Hiking boots
+        - Headlamp
       Toiletries:
-        - Blister plasters
+        - Blister band-aids
         - name: Insect repellent
           season: summer
         - Sunscreen
-      Electronics:
-        - Head torch
       Travel documents:
         - Trail maps
     to prepare:
-      Clothing:
+      Outdoor gear:
         - Break in new boots
       Travel documents:
         - Check trail conditions
@@ -267,7 +267,7 @@ templates:
         - Copies of passport and itinerary
         - Emergency contact details
       Toiletries:
-        - Prescription medicines
+        - Prescription medications
         - Basic first aid kit
       Electronics:
         - Plug adapter
@@ -275,7 +275,7 @@ templates:
       Travel documents:
         - Check passport validity and entry requirements
         - Confirm travel insurance coverage
-        - Check destination rules for medicines
+        - Check destination rules for medications
         - Leave itinerary and document copies with someone at home
         - Check in for flights
   - id: tpl-day-hike
@@ -288,12 +288,12 @@ templates:
         - Emergency blanket
         - Headlamp
         - First aid kit
+        - Hiking footwear
       Food and drink:
         - Water bottle
         - Trail snacks
         - Extra food and water
       Clothing:
-        - Hiking footwear
         - Extra warm layer
         - Rain jacket
         - Sun hat
@@ -323,6 +323,7 @@ templates:
         - Cookware and utensils
         - Headlamps or lantern
         - Rope or cord
+        - First aid kit
       Food and drink:
         - Camping meals and snacks
         - Drinking water
@@ -334,7 +335,6 @@ templates:
         - Rain gear
         - Camp shoes
       Toiletries:
-        - First aid kit
         - Sunscreen
         - Insect repellent
     to prepare:
@@ -361,8 +361,9 @@ templates:
         - Cycling tops
         - Cycling gloves
         - Cycling socks
-        - Rain jacket
         - Off-bike clothes
+      Clothing:
+        - Rain jacket
       Food and drink:
         - Water bottles
         - Ride snacks
@@ -389,6 +390,7 @@ templates:
         - Club travel cover
         - Rangefinder or GPS device
         - Golf outfits
+      Clothing:
         - Rain jacket
         - Sun hat or visor
     to prepare:
